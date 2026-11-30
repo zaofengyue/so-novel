@@ -2,6 +2,7 @@ package com.pcdd.sonovel.launcher;
 
 import cn.hutool.core.lang.Assert;
 import cn.hutool.core.lang.Console;
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.core.Crawler;
 import com.pcdd.sonovel.model.AppConfig;
@@ -45,10 +46,12 @@ public class CliLauncher implements Runnable {
         Console.log("下载链接: {}，下载格式: {}", bookUrl, extName);
 
         Rule rule = SourceUtils.getRule(bookUrl);
-        APP_CONFIG.setSourceId(rule.getId());
-        APP_CONFIG.setExtName(extName);
+        AppConfig cfg = AppConfigLoader.snapshot();
+        cfg.setSourceId(rule.getId());
+        cfg.setExtName(extName);
+        CrawlContext ctx = CrawlContext.create(cfg);
 
-        Book book = new BookParser(APP_CONFIG).parse(bookUrl);
+        Book book = new BookParser(ctx).parse(bookUrl);
         SearchResult sr = SearchResult.builder()
                 .url(book.getUrl())
                 .bookName(book.getBookName())
@@ -57,7 +60,7 @@ public class CliLauncher implements Runnable {
                 .lastUpdateTime(book.getLastUpdateTime())
                 .build();
         Console.log("<== {}》({})，正在解析章节目录...", sr.getBookName(), sr.getAuthor());
-        new Crawler(APP_CONFIG).crawl(sr.getUrl());
+        new Crawler(ctx).crawl(sr.getUrl());
     }
 
     static class VersionProvider implements CommandLine.IVersionProvider {

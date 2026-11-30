@@ -4,10 +4,11 @@ import cn.hutool.core.lang.Assert;
 import cn.hutool.core.lang.Console;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
-import com.pcdd.sonovel.context.HttpClientContext;
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.core.ChapterRenderer;
 import com.pcdd.sonovel.core.HtmlExtractor;
 import com.pcdd.sonovel.core.Source;
+import com.pcdd.sonovel.exception.CrawlAbortedException;
 import com.pcdd.sonovel.model.*;
 import com.pcdd.sonovel.utils.ChineseConverter;
 import com.pcdd.sonovel.utils.CrawlUtils;
@@ -27,18 +28,25 @@ import java.io.InputStream;
  */
 public class ChapterParser extends Source {
 
-    private final OkHttpClient httpClient = HttpClientContext.get();
+    private final OkHttpClient httpClient;
     private final ChapterRenderer chapterRenderer;
+
+    public ChapterParser(CrawlContext context) {
+        super(context);
+        this.httpClient = context.getClient(this.rule);
+        this.chapterRenderer = new ChapterRenderer(config);
+    }
 
     public ChapterParser(AppConfig config) {
         super(config);
+        this.httpClient = context.getClient(this.rule);
         this.chapterRenderer = new ChapterRenderer(config);
     }
 
     public Chapter parse(Chapter chapter) {
         try {
             long interval = CrawlUtils.randomInterval(config);
-            LogUtils.logByProgressbar(LogLevel.INFO, config.getEnableProgressbar(),
+            LogUtils.logByProgressbar(context, LogLevel.INFO, config.getEnableProgressbar(),
                     "正在下载:【{}】 间隔 {} ms",
                     chapter.getTitle(),
                     interval);
@@ -50,10 +58,11 @@ public class ChapterParser extends Source {
             return ChineseConverter.convert(chapterRenderer.process(chapter), this.rule.getLanguage(), config.getLanguage());
 
         } catch (Exception e) {
-            // 中断下载，不重试
+            // 中断下载，不重试（抛业务异常而非 System.exit，防止 Web 模式进程宕机）
             if (config.getEnableRetry() == 0) {
-                Console.error(e, "【{}】章节下载出错。因未启用重试，故中断下载", chapter.getTitle());
-                System.exit(1);
+                String msg = StrUtil.format("【{}】章节下载出错。因未启用重试，故中断下载: {}", chapter.getTitle(), e.getMessage());
+                LogUtils.errorConsole(context, e, msg);
+                throw new CrawlAbortedException(msg, e);
             }
             Chapter retryChapter = retry(chapter, e);
             return retryChapter == null ? null : ChineseConverter.convert(retryChapter, this.rule.getLanguage(), config.getLanguage());
@@ -65,22 +74,22 @@ public class ChapterParser extends Source {
             try {
                 // 重试间隔递增
                 long interval = CrawlUtils.randomInterval(config, true) * attempt;
-                LogUtils.logByProgressbar(LogLevel.WARN, config.getEnableProgressbar(),
+                LogUtils.logByProgressbar(context, LogLevel.WARN, config.getEnableProgressbar(),
                         "【{}】下载失败，正在重试。重试次数: {}/{} 重试间隔: {} ms 原因: {}",
                         chapter.getTitle(), attempt, config.getMaxRetries(), interval, ex.getMessage());
                 String content = fetchContent(chapter.getUrl(), interval);
                 chapter.setContent(content);
 
-                LogUtils.logByProgressbar(LogLevel.INFO, config.getEnableProgressbar(),
+                LogUtils.logByProgressbar(context, LogLevel.INFO, config.getEnableProgressbar(),
                         "✅ 重试成功: 【{}】", chapter.getTitle());
                 return chapterRenderer.process(chapter);
 
             } catch (Exception e) {
-                LogUtils.logByProgressbar(LogLevel.WARN, config.getEnableProgressbar(),
+                LogUtils.logByProgressbar(context, LogLevel.WARN, config.getEnableProgressbar(),
                         "第 {} 次重试失败: 【{}】 原因: {}", attempt, chapter.getTitle(), e.getMessage());
                 // 最终失败时记录日志
                 if (attempt == config.getMaxRetries()) {
-                    LogUtils.error(e, "❌ 下载失败章节: 【{}】({})\t原因: {}", chapter.getTitle(), chapter.getUrl(), e.getMessage());
+                    LogUtils.error(context, e, "❌ 下载失败章节: 【{}】({})\t原因: {}", chapter.getTitle(), chapter.getUrl(), e.getMessage());
                     if (config.getEnableProgressbar() == 0) {
                         Console.error(e, "❌ 下载失败章节: 【{}】({})\t原因: {}", chapter.getTitle(), chapter.getUrl(), e.getMessage());
                     }
@@ -152,7 +161,7 @@ public class ChapterParser extends Source {
     private Document handleCloudflareBypass(Document doc, String url) {
         if (CrawlUtils.hasCf(doc)) {
             Assert.isTrue(StrUtil.isNotEmpty(config.getCfBypass()), "🤖 检测到章节页 {} 存在 Cloudflare 真人验证，但未设置 cf-bypass 配置项，故跳过", url);
-            LogUtils.logByProgressbar(LogLevel.INFO, config.getEnableProgressbar(),
+            LogUtils.logByProgressbar(context, LogLevel.INFO, config.getEnableProgressbar(),
                     "🤖 检测到章节页 {} 存在 Cloudflare 真人验证，正在尝试绕过...", url);
             String html = HttpUtil.get("%s/html?url=%s".formatted(this.config.getCfBypass(), url));
             doc = Jsoup.parse(html);
@@ -166,7 +175,7 @@ public class ChapterParser extends Source {
             return HtmlExtractor.extract(doc, r.getNextPageInJs(), ContentType.HTML);
         }
         if (nextEls.isEmpty()) {
-            LogUtils.logByProgressbar(LogLevel.ERROR, config.getEnableProgressbar(),
+            LogUtils.logByProgressbar(context, LogLevel.ERROR, config.getEnableProgressbar(),
                     "分页章节正文获取为空，可能被限流！出错链接: {} 链接内容:\n{}\n", doc.baseUri(), doc);
             return null;
         }

@@ -6,6 +6,8 @@ import cn.hutool.core.date.StopWatch;
 import cn.hutool.core.lang.Console;
 import cn.hutool.core.util.NumberUtil;
 import cn.hutool.core.util.StrUtil;
+import com.pcdd.sonovel.context.CrawlContext;
+import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.core.HtmlExtractor;
 import com.pcdd.sonovel.core.Source;
 import com.pcdd.sonovel.handler.SearchResultsHandler;
@@ -38,15 +40,18 @@ public class SingleSearchAction {
     private static final String GREEN = "green";
 
     public void downloadFromUrl(String url) {
-        Rule rule = new Source(config).rule;
+        AppConfig taskConfig = AppConfigLoader.snapshot();
+        taskConfig.setSourceId(config.getSourceId());
+        CrawlContext ctx = CrawlContext.create(taskConfig);
+        Rule rule = new Source(ctx).rule;
         if (rule.isDisabled()) {
             Console.print(render("<== 书源 {} ({}) 已被禁用\n", "yellow"), rule.getId(), rule.getName());
             return;
         }
         url = HtmlExtractor.executeDsl(rule.getBook().getUrl(), url);
-        Book book = new BookParser(config).parse(url);
+        Book book = new BookParser(ctx).parse(url);
         SearchResult sr = SearchResult.builder()
-                .sourceId(config.getSourceId())
+                .sourceId(taskConfig.getSourceId())
                 .sourceName(rule.getName())
                 .url(url)
                 .bookName(book.getBookName())
@@ -72,13 +77,16 @@ public class SingleSearchAction {
         StopWatch stopWatch = new StopWatch();
         stopWatch.start();
 
-        List<SearchResult> searchResults = new SearchParser(config).parse(keyword);
+        AppConfig taskConfig = AppConfigLoader.snapshot();
+        taskConfig.setSourceId(config.getSourceId());
+        CrawlContext ctx = CrawlContext.create(taskConfig);
+        List<SearchResult> searchResults = new SearchParser(ctx).parse(keyword);
 
         stopWatch.stop();
         Console.log("<== 搜索到 {} 条记录，耗时 {} s", searchResults.size(),
                 NumberUtil.round(stopWatch.getTotalTimeSeconds(), 2));
 
-        return SearchResultsHandler.filterAndSort(searchResults, keyword);
+        return SearchResultsHandler.filterAndSort(searchResults, keyword, taskConfig);
     }
 
     @SneakyThrows

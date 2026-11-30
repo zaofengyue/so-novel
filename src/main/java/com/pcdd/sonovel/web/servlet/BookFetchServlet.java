@@ -1,87 +1,56 @@
 package com.pcdd.sonovel.web.servlet;
 
-import cn.hutool.core.bean.BeanUtil;
-import cn.hutool.core.lang.Console;
 import cn.hutool.core.util.StrUtil;
-import com.pcdd.sonovel.core.AppConfigLoader;
-import com.pcdd.sonovel.core.Crawler;
-import com.pcdd.sonovel.model.AppConfig;
-import com.pcdd.sonovel.model.SearchResult;
-import com.pcdd.sonovel.utils.SourceUtils;
+import com.pcdd.sonovel.web.model.DownloadTaskInfo;
+import com.pcdd.sonovel.web.service.DownloadTaskManager;
 import com.pcdd.sonovel.web.util.RespUtils;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import java.util.Set;
-
 public class BookFetchServlet extends HttpServlet {
-
-    private static final Set<String> ALLOWED_FORMATS = Set.of("epub", "txt", "html", "pdf");
-    private static final Set<String> ALLOWED_LANGUAGES = Set.of("zh-cn", "zh-tw", "zh-hant");
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) {
+        handleRequest(req, resp);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) {
+        handleRequest(req, resp);
+    }
+
+    private void handleRequest(HttpServletRequest req, HttpServletResponse resp) {
         try {
             String bookUrl = req.getParameter("url");
+            String bookName = req.getParameter("bookName");
+            String author = req.getParameter("author");
             String format = req.getParameter("format");
             String language = req.getParameter("language");
-            String concurrencyStr = req.getParameter("concurrency");
-            int id = SourceUtils.getRule(bookUrl).getId();
+            Integer concurrency = parseIntOrNull(req.getParameter("concurrency"), "并发数必须为整数");
+            Integer startChapter = parseIntOrNull(req.getParameter("startChapter"), "起始章节必须为整数");
+            Integer endChapter = parseIntOrNull(req.getParameter("endChapter"), "结束章节必须为整数");
 
-            if (StrUtil.isNotBlank(format) && !ALLOWED_FORMATS.contains(format.toLowerCase())) {
-                RespUtils.writeError(resp, 400, "不支持的下载格式: " + format + "，可选R: epub, txt, html, pdf");
-                return;
-            }
-
-            if (StrUtil.isNotBlank(language) && !ALLOWED_LANGUAGES.contains(language.toLowerCase())) {
-                RespUtils.writeError(resp, 400, "不支持的语言: " + language + "，可选: zh-CN, zh-TW, zh-Hant");
-                return;
-            }
-
-            Integer concurrency = null;
-            if (StrUtil.isNotBlank(concurrencyStr)) {
-                concurrency = Integer.parseInt(concurrencyStr);
-                int configConcurrency = AppConfigLoader.APP_CONFIG.getConcurrency();
-                int maxAllowed = configConcurrency > 0 ? configConcurrency : 50;
-                if (concurrency < 1 || concurrency > maxAllowed) {
-                    RespUtils.writeError(resp, 400, "并发数须在 1~" + maxAllowed + " 之间");
-                    return;
-                }
-            }
-
-            SearchResult sr = SearchResult.builder()
-                    .sourceId(id)
-                    .url(bookUrl)
-                    .build();
-
-            double totalTimeSeconds = downloadFileToServer(sr, format, language, concurrency);
-            if (totalTimeSeconds == 0) {
-                RespUtils.writeError(resp, 500, "源站章节目录为空，中止下载");
-            }
-
+            DownloadTaskInfo task = DownloadTaskManager.submitTask(
+                    bookUrl, bookName, author, format, language, concurrency, startChapter, endChapter
+            );
+            RespUtils.writeJson(resp, task);
+        } catch (IllegalArgumentException e) {
+            RespUtils.writeError(resp, 400, e.getMessage());
         } catch (Exception e) {
             RespUtils.writeError(resp, 500, e.getMessage());
         }
     }
 
-    private double downloadFileToServer(SearchResult sr, String format, String language, Integer concurrency) {
-        AppConfig cfg = BeanUtil.copyProperties(AppConfigLoader.APP_CONFIG, AppConfig.class);
-        cfg.setSourceId(sr.getSourceId());
-
-        if (StrUtil.isNotBlank(format)) {
-            cfg.setExtName(format.toLowerCase());
+    private Integer parseIntOrNull(String value, String errMsg) {
+        if (StrUtil.isBlank(value)) {
+            return null;
         }
-        if (StrUtil.isNotBlank(language)) {
-            cfg.setLanguage(language);
+        try {
+            return Integer.parseInt(value.strip());
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(errMsg);
         }
-        if (concurrency != null) {
-            cfg.setConcurrency(concurrency);
-        }
-
-        Console.log("<== 正在解析章节目录...");
-
-        return new Crawler(cfg).crawl(sr.getUrl());
     }
 
 }

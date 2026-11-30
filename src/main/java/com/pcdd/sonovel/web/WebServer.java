@@ -40,14 +40,22 @@ public class WebServer {
 
     private void registerServlets(ServletContextHandler context) {
         context.addServlet(BookFetchServlet.class, "/book-fetch");
+        context.addServlet(BookTocPreviewServlet.class, "/book-toc");
         context.addServlet(BookDownloadServlet.class, "/book-download");
         context.addServlet(LocalBookListServlet.class, "/local-books");
         context.addServlet(AggregatedSearchServlet.class, "/search/aggregated");
+        context.addServlet(SingleSearchServlet.class, "/search/single");
+        context.addServlet(BatchDownloadServlet.class, "/batch-download");
+        context.addServlet(DownloadTaskServlet.class, "/tasks");
+        context.addServlet(DownloadTaskServlet.class, "/tasks/cancel");
+        context.addServlet(DownloadTaskServlet.class, "/tasks/clear");
         context.addServlet(DownloadProgressSseServlet.class, "/download-progress");
         context.addServlet(ConfigServlet.class, "/config");
         context.addServlet(BookDeleteServlet.class, "/book-delete");
         context.addServlet(SourceListServlet.class, "/sources");
         context.addServlet(SourceListServlet.class, "/sources/check");
+        context.addServlet(SourceListServlet.class, "/sources/files");
+        context.addServlet(SourceListServlet.class, "/sources/reload");
         context.addServlet(SuggestionServlet.class, "/suggestion");
 
         ServletHolder staticHolder = new ServletHolder("default", DefaultServlet.class);

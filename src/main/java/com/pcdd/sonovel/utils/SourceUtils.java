@@ -9,8 +9,8 @@ import cn.hutool.core.util.CharsetUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.Header;
 import cn.hutool.json.JSONUtil;
+import com.pcdd.sonovel.context.HttpClientRouter;
 import com.pcdd.sonovel.core.AppConfigLoader;
-import com.pcdd.sonovel.context.OkHttpClientFactory;
 import com.pcdd.sonovel.core.Source;
 import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.model.Rule;
@@ -125,9 +125,41 @@ public class SourceUtils {
     }
 
     /**
+     * 清空缓存，支持修改配置或书源后热加载
+     */
+    public synchronized void reloadRules() {
+        cachedActivatedRules = null;
+        cachedAllRules = null;
+    }
+
+    /**
+     * 列出 rules 目录下可用的规则文件名
+     */
+    public List<String> listRuleFiles() {
+        File dir = new File(EnvUtils.isDev() ? RULES_DIR_DEV : RULES_DIR_PROD);
+        if (!dir.exists() || !dir.isDirectory()) {
+            return List.of();
+        }
+        File[] files = dir.listFiles((d, name) -> name.endsWith(".json"));
+        if (files == null) {
+            return List.of();
+        }
+        List<String> names = new ArrayList<>();
+        for (File f : files) {
+            names.add(f.getName());
+        }
+        names.sort((a, b) -> {
+            if ("main.json".equals(a)) return -1;
+            if ("main.json".equals(b)) return 1;
+            return a.compareToIgnoreCase(b);
+        });
+        return names;
+    }
+
+    /**
      * 获取当前激活的规则（带缓存）
      */
-    public List<Rule> getActivatedRules() {
+    public synchronized List<Rule> getActivatedRules() {
         if (cachedActivatedRules != null) {
             return cachedActivatedRules;
         }
@@ -138,7 +170,7 @@ public class SourceUtils {
     /**
      * 获取 rules 目录下全部规则（带缓存）
      */
-    public List<Rule> getAllRules() {
+    public synchronized List<Rule> getAllRules() {
         if (cachedAllRules != null) {
             return cachedAllRules;
         }
@@ -186,8 +218,7 @@ public class SourceUtils {
         return getActivatedRules().stream()
                 .filter(r -> !r.isDisabled() && r.getSearch() != null && !r.getSearch().isDisabled())
                 .map(r -> {
-                    // 此处切勿改为 AppConfigLoader.APP_CONFIG
-                    AppConfig cfg = AppConfigLoader.loadConfig();
+                    AppConfig cfg = AppConfigLoader.snapshot();
                     cfg.setSourceId(r.getId());
                     return new Source(cfg);
                 })
@@ -199,7 +230,7 @@ public class SourceUtils {
         List<Rule> rules = SourceUtils.getActivatedRules();
         ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
         CompletionService<SourceInfo> completionService = new ExecutorCompletionService<>(executor);
-        OkHttpClient client = OkHttpClientFactory.create(APP_CONFIG);
+        HttpClientRouter router = HttpClientRouter.forConfig(APP_CONFIG);
 
         for (Rule r : rules) {
             completionService.submit(() -> {
@@ -207,7 +238,12 @@ public class SourceUtils {
                         .id(r.getId())
                         .name(r.getName())
                         .url(r.getUrl())
+                        .comment(r.getComment())
+                        .needProxy(r.isNeedProxy())
+                        .disabled(r.isDisabled())
+                        .searchSupported(r.getSearch() != null && !r.getSearch().isDisabled())
                         .build();
+                OkHttpClient client = router.select(r);
                 try {
                     Call call = client.newCall(new Request.Builder()
                             .url(r.getUrl())
@@ -251,7 +287,13 @@ public class SourceUtils {
 
     public List<SourceInfo> getActivatedSources() {
         List<Rule> rules = SourceUtils.getActivatedRules();
-        return BeanUtil.copyToList(rules, SourceInfo.class);
+        List<SourceInfo> list = new ArrayList<>(rules.size());
+        for (Rule r : rules) {
+            SourceInfo info = BeanUtil.copyProperties(r, SourceInfo.class);
+            info.setSearchSupported(r.getSearch() != null && !r.getSearch().isDisabled());
+            list.add(info);
+        }
+        return list;
     }
 
     public void printActivatedSources() {

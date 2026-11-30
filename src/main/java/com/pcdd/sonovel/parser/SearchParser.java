@@ -11,7 +11,7 @@ import cn.hutool.core.util.StrUtil;
 import cn.hutool.core.util.URLUtil;
 import cn.hutool.http.Header;
 import cn.hutool.http.HttpUtil;
-import com.pcdd.sonovel.context.HttpClientContext;
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.core.HtmlExtractor;
 import com.pcdd.sonovel.core.Source;
 import com.pcdd.sonovel.model.AppConfig;
@@ -43,10 +43,16 @@ import static org.fusesource.jansi.AnsiRenderer.render;
 public class SearchParser extends Source {
 
     private static final int TEXT_LIMIT_LENGTH = 30;
-    private final OkHttpClient httpClient = HttpClientContext.get();
+    private final OkHttpClient httpClient;
+
+    public SearchParser(CrawlContext context) {
+        super(context);
+        this.httpClient = context.getClient(this.rule);
+    }
 
     public SearchParser(AppConfig config) {
         super(config);
+        this.httpClient = context.getClient(this.rule);
     }
 
     @SneakyThrows
@@ -143,7 +149,7 @@ public class SearchParser extends Source {
             // 部分书源完全匹配时会直接跳转到详情页（搜索结果为空 && 书名不为空），故需要构造搜索结果
             if (resultEls.isEmpty() && !HtmlExtractor.select(document, this.rule.getBook().getBookName()).isEmpty()) {
                 String bookUrl = document.location();
-                BookParser bookParser = new BookParser(config);
+                BookParser bookParser = new BookParser(context);
                 Book book = bookParser.parse(bookUrl);
 
                 if (StrUtil.isBlank(book.getBookName())) {

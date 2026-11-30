@@ -2,11 +2,13 @@ package com.pcdd.sonovel.web.util;
 
 import cn.hutool.json.JSONUtil;
 import com.pcdd.sonovel.web.model.JsonResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.SneakyThrows;
 import lombok.experimental.UtilityClass;
 
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
 
 @UtilityClass
 public class RespUtils {
@@ -15,10 +17,14 @@ public class RespUtils {
         writeJson(resp, JsonResponse.ok(data));
     }
 
-    @SneakyThrows
     public void writeError(HttpServletResponse resp, int code, String message) {
         writeJson(resp, JsonResponse.error(code, message));
-        resp.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+    }
+
+    @SneakyThrows
+    public <T> T readJsonBody(HttpServletRequest req, Class<T> clazz) {
+        String body = new String(req.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        return JSONUtil.toBean(body, clazz);
     }
 
     @SneakyThrows

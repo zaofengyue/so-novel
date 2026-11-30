@@ -326,10 +326,20 @@
         </plugins>
 
         <resources>
-            <!-- resources 的文件用 @..@ 获取 pom.xml 的 properties -->
+            <!-- 仅对配置文件和模板启用 @..@ 占位符替换，避免污染 static 静态资源及二进制图标 -->
             <resource>
                 <directory>src/main/resources</directory>
                 <filtering>true</filtering>
+                <excludes>
+                    <exclude>static/**</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <includes>
+                    <include>static/**</include>
+                </includes>
             </resource>
         </resources>
     </build>

@@ -3,8 +3,10 @@ package com.pcdd.sonovel.actions;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Console;
 import cn.hutool.core.util.StrUtil;
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.core.Crawler;
+import com.pcdd.sonovel.exception.CrawlAbortedException;
 import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.model.Chapter;
 import com.pcdd.sonovel.model.SearchResult;
@@ -51,9 +53,11 @@ public class DownloadAction {
             if (num < 0 || num > results.size()) continue;
 
             sr = results.get(num - 1);
-            APP_CONFIG.setSourceId(sr.getSourceId());
+            AppConfig taskConfig = AppConfigLoader.snapshot();
+            taskConfig.setSourceId(sr.getSourceId());
+            CrawlContext ctx = CrawlContext.create(taskConfig);
             Console.log("<== 正在解析章节目录...");
-            TocParser tocParser = new TocParser(APP_CONFIG);
+            TocParser tocParser = new TocParser(ctx);
             toc = tocParser.parseAll(sr.getUrl());
 
             Console.log("<== 你选择了《{}》({})，共计 {} 章，书源 {}: {}", sr.getBookName(), sr.getAuthor(), toc.size(), sr.getSourceId(), sr.getUrl());
@@ -98,7 +102,11 @@ public class DownloadAction {
             }
             if (action == 4) continue;
 
-            new Crawler(APP_CONFIG).crawl(sr.getUrl(), toc);
+            try {
+                new Crawler(ctx).crawl(sr.getUrl(), toc);
+            } catch (CrawlAbortedException e) {
+                Console.error(render("<== {}", "red"), e.getMessage());
+            }
         }
     }
 

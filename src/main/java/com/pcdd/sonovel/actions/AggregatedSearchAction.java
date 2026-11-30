@@ -2,6 +2,8 @@ package com.pcdd.sonovel.actions;
 
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.lang.Console;
+import com.pcdd.sonovel.context.CrawlContext;
+import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.core.Source;
 import com.pcdd.sonovel.handler.SearchResultsHandler;
 import com.pcdd.sonovel.model.Rule;
@@ -58,7 +60,8 @@ public class AggregatedSearchAction {
             for (Source source : searchableSources) {
                 executor.execute(() -> {
                     try {
-                        List<SearchResult> res = new SearchParser(source.config).parse(kw);
+                        CrawlContext ctx = CrawlContext.create(source.config);
+                        List<SearchResult> res = new SearchParser(ctx).parse(kw);
                         if (CollUtil.isNotEmpty(res)) {
                             Rule rule = source.rule;
                             Console.log("<== 书源 {} ({})\t搜索到 {} 条记录", rule.getId(), rule.getName(), res.size());
@@ -73,7 +76,7 @@ public class AggregatedSearchAction {
             }
 
             latch.await();
-            return SearchResultsHandler.filterAndSort(results, kw);
+            return SearchResultsHandler.filterAndSort(results, kw, AppConfigLoader.snapshot());
         }
     }
 

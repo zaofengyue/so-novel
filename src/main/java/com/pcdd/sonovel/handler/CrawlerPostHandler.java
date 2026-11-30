@@ -23,9 +23,12 @@ public class CrawlerPostHandler {
     private final AppConfig config;
     private static final Set<String> EXTENSIONS = Set.of("txt", "epub", "html", "pdf");
 
-    @SneakyThrows
     public void handle(File saveDir) {
-        Book book = BookContext.get();
+        handle(BookContext.get(), saveDir);
+    }
+
+    @SneakyThrows
+    public void handle(Book book, File saveDir) {
         String extName = config.getExtName();
         StringBuilder s = new StringBuilder(StrUtil.format("<== 章节下载完毕《{}》({})，", book.getBookName(), book.getAuthor()));
 

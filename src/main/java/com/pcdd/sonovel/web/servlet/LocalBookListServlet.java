@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 public class LocalBookListServlet extends HttpServlet {
@@ -28,6 +29,7 @@ public class LocalBookListServlet extends HttpServlet {
                 list.add(localBookItem);
             }
         }
+        list.sort(Comparator.comparingLong(LocalBookItem::getTimestamp).reversed());
 
         RespUtils.writeJson(resp, list);
     }

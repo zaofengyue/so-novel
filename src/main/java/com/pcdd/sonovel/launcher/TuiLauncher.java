@@ -36,20 +36,24 @@ public class TuiLauncher {
             Console.print(render("==> 请输入功能序号: ", "green"));
             String cmd = sc.nextLine().strip();
 
-            switch (cmd.toLowerCase()) {
-                case "q" -> new AggregatedSearchAction().execute();
-                case "w" -> new SingleSearchAction(config).execute();
-                case "e" -> new BatchDownloadAction(config).execute();
-                case "a" -> new ShowSourcesAction().execute();
-                case "s" -> printHint(config);
-                case "d" -> Console.log(JSONUtil.toJsonPrettyStr(config));
-                case "z" -> {
-                    Console.log("<== Bye :)");
-                    System.exit(0);
+            try {
+                switch (cmd.toLowerCase()) {
+                    case "q" -> new AggregatedSearchAction().execute();
+                    case "w" -> new SingleSearchAction(config).execute();
+                    case "e" -> new BatchDownloadAction(config).execute();
+                    case "a" -> new ShowSourcesAction().execute();
+                    case "s" -> printHint(config);
+                    case "d" -> Console.log(JSONUtil.toJsonPrettyStr(config));
+                    case "z" -> {
+                        Console.log("<== Bye :)");
+                        System.exit(0);
+                    }
+                    case "x" -> new CheckUpdateAction().execute();
+                    case "c" -> DonateAction.execute();
+                    default -> Console.log(render("无效的功能序号，请重新输入", "yellow"));
                 }
-                case "x" -> new CheckUpdateAction().execute();
-                case "c" -> DonateAction.execute();
-                default -> Console.log(render("无效的功能序号，请重新输入", "yellow"));
+            } catch (Exception e) {
+                Console.error(render("执行出错: {}", "red"), e.getMessage());
             }
         }
     }

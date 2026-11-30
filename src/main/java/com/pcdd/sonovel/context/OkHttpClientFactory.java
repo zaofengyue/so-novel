@@ -35,6 +35,10 @@ public class OkHttpClientFactory {
         return create(config, false);
     }
 
+    public OkHttpClient createDirect(AppConfig config) {
+        return create(config, false, false);
+    }
+
     /**
      * 创建 OkHttpClient
      *
@@ -43,11 +47,16 @@ public class OkHttpClientFactory {
      */
     @SneakyThrows
     public OkHttpClient create(AppConfig config, boolean unsafe) {
+        return create(config, unsafe, true);
+    }
+
+    @SneakyThrows
+    private OkHttpClient create(AppConfig config, boolean unsafe, boolean useProxy) {
         if (EnvUtils.isDev()) {
-            Console.log("com.pcdd.sonovel.context.OkHttpClientFactory#create (unsafe=%s)".formatted(unsafe));
+            Console.log("com.pcdd.sonovel.context.OkHttpClientFactory#create (unsafe=%s, useProxy=%s)".formatted(unsafe, useProxy));
         }
 
-        OkHttpClient.Builder builder = baseBuilder(config);
+        OkHttpClient.Builder builder = baseBuilder(config, useProxy);
 
         if (unsafe) {
             applyUnsafeSsl(builder);
@@ -56,7 +65,7 @@ public class OkHttpClientFactory {
         return builder.build();
     }
 
-    private OkHttpClient.Builder baseBuilder(AppConfig config) {
+    private OkHttpClient.Builder baseBuilder(AppConfig config, boolean useProxy) {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
                 .connectionSpecs(List.of(
                         ConnectionSpec.MODERN_TLS,
@@ -77,7 +86,8 @@ public class OkHttpClientFactory {
                     return chain.proceed(req);
                 });
 
-        if (config != null && config.getProxyEnabled() == 1) {
+        if (useProxy && config != null && config.getProxyEnabled() != null && config.getProxyEnabled() == 1
+                && config.getProxyPort() != null && config.getProxyPort() > 0) {
             builder.proxy(new Proxy(Proxy.Type.HTTP, new InetSocketAddress(config.getProxyHost(), config.getProxyPort())));
         }
         return builder;

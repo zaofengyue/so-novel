@@ -4,7 +4,7 @@ import cn.hutool.core.lang.Assert;
 import cn.hutool.core.lang.Console;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
-import com.pcdd.sonovel.context.HttpClientContext;
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.core.HtmlExtractor;
 import com.pcdd.sonovel.core.Source;
 import com.pcdd.sonovel.model.AppConfig;
@@ -26,10 +26,16 @@ import java.io.InputStream;
  */
 public class BookParser extends Source {
 
-    private final OkHttpClient httpClient = HttpClientContext.get();
+    private final OkHttpClient httpClient;
+
+    public BookParser(CrawlContext context) {
+        super(context);
+        this.httpClient = context.getClient(this.rule);
+    }
 
     public BookParser(AppConfig config) {
         super(config);
+        this.httpClient = context.getClient(this.rule);
     }
 
     @SneakyThrows
@@ -50,7 +56,7 @@ public class BookParser extends Source {
         book.setAuthor(author.replace("作者：", ""));
         book.setIntro(StrUtil.cleanBlank(HtmlExtractor.extract(document, r.getIntro())));
         // 代理 IP 容易被起点等网站屏蔽，故使用源站封面
-        book.setCoverUrl(this.rule.isNeedProxy() ? defaultCoverUrl : CoverUpdater.fetchCover(book, defaultCoverUrl));
+        book.setCoverUrl(this.rule.isNeedProxy() ? defaultCoverUrl : CoverUpdater.fetchCover(book, defaultCoverUrl, config));
         book.setCategory(HtmlExtractor.extract(document, r.getCategory()));
         book.setLatestChapter(HtmlExtractor.extract(document, r.getLatestChapter()));
         book.setLatestChapterUrl(HtmlExtractor.extract(document, r.getLatestChapterUrl()));

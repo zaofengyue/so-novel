@@ -54,8 +54,9 @@ public class JsCaller {
             V8Runtime v8Runtime = engine.getV8Runtime();
             // 先加载函数
             v8Runtime.getExecutor(jsFunctionCode).executeVoid();
-            V8ValueFunction function = v8Runtime.getGlobalObject().get(functionName);
-            return function.callObject(null, args);
+            try (V8ValueFunction function = v8Runtime.getGlobalObject().get(functionName)) {
+                return function.callObject(null, args);
+            }
         }
     }
 

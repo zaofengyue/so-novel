@@ -1,6 +1,7 @@
 package com.pcdd.sonovel.core;
 
 import cn.hutool.core.lang.Opt;
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.model.Rule;
 import com.pcdd.sonovel.utils.SourceUtils;
@@ -11,12 +12,24 @@ import com.pcdd.sonovel.utils.SourceUtils;
  */
 public class Source {
 
+    public final CrawlContext context;
     public final Rule rule;
     public final AppConfig config;
 
+    public Source(CrawlContext context) {
+        this(context, SourceUtils.getRule(context.getConfig().getSourceId()));
+    }
+
+    public Source(CrawlContext context, Rule rule) {
+        this.context = context;
+        this.rule = rule;
+        this.config = context.getConfig();
+        applyCrawlSettings(rule.getCrawl());
+    }
+
     // 配置文件读取书源 id
     public Source(AppConfig config) {
-        this(SourceUtils.getRule(config.getSourceId()), config);
+        this(CrawlContext.fromLegacy(Opt.ofNullable(config).orElse(AppConfigLoader.APP_CONFIG)));
     }
 
     public Source(int sourceId) {
@@ -24,10 +37,7 @@ public class Source {
     }
 
     public Source(Rule rule, AppConfig config) {
-        this.rule = rule;
-        // 使用配置文件中的配置，若为空则使用默认配置
-        this.config = Opt.ofNullable(config).orElse(AppConfigLoader.APP_CONFIG);
-        applyCrawlSettings(rule.getCrawl());
+        this(CrawlContext.fromLegacy(Opt.ofNullable(config).orElse(AppConfigLoader.APP_CONFIG)), rule);
     }
 
     private void applyCrawlSettings(Rule.Crawl crawl) {

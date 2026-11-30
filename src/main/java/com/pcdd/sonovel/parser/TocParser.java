@@ -7,7 +7,7 @@ import cn.hutool.core.lang.Validator;
 import cn.hutool.core.util.ReUtil;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.http.HttpUtil;
-import com.pcdd.sonovel.context.HttpClientContext;
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.core.HtmlExtractor;
 import com.pcdd.sonovel.core.Source;
 import com.pcdd.sonovel.model.*;
@@ -33,10 +33,16 @@ import static com.pcdd.sonovel.model.ContentType.ATTR_VALUE;
 
 public class TocParser extends Source {
 
-    public final OkHttpClient httpClient = HttpClientContext.get();
+    public final OkHttpClient httpClient;
+
+    public TocParser(CrawlContext context) {
+        super(context);
+        this.httpClient = context.getClient(this.rule);
+    }
 
     public TocParser(AppConfig config) {
         super(config);
+        this.httpClient = context.getClient(this.rule);
     }
 
     /**
@@ -57,26 +63,29 @@ public class TocParser extends Source {
         Rule.Book ruleBook = this.rule.getBook();
         String id = ReUtil.getGroup1(StrUtil.subBefore(ruleBook.getUrl(), "@js:", false), url);
 
-        if (id != null) {
-            ruleToc.setBaseUri(ruleToc.getBaseUri().formatted(id));
+        // 使用局部变量而非原地修改缓存中的 ruleToc，避免并发或多次解析污染
+        String baseUri = ruleToc.getBaseUri();
+        if (id != null && baseUri != null && baseUri.contains("%s")) {
+            baseUri = baseUri.formatted(id);
         }
-        if (StrUtil.isNotEmpty(ruleToc.getUrl())) {
-            url = ruleToc.getUrl().formatted(id);
+        String tocUrl = url;
+        if (StrUtil.isNotEmpty(ruleToc.getUrl()) && id != null && ruleToc.getUrl().contains("%s")) {
+            tocUrl = ruleToc.getUrl().formatted(id);
         }
 
-        Set<String> urls = CollUtil.newLinkedHashSet(url);
+        Set<String> urls = CollUtil.newLinkedHashSet(tocUrl);
 
         if (StrUtil.isNotBlank(ruleToc.getNextPage())) {
-            Document document = fetchDocument(url, ruleToc, ruleBook.getTimeout());
-            document = handleCloudflareBypass(document, url);
-            extractPaginationUrls(urls, document, ruleToc);
+            Document document = fetchDocument(tocUrl, baseUri, ruleBook.getTimeout());
+            document = handleCloudflareBypass(document, tocUrl);
+            extractPaginationUrls(urls, document, ruleToc, baseUri);
         }
 
-        return parseToc(urls, start, end, ruleToc);
+        return parseToc(urls, start, end, ruleToc, baseUri);
     }
 
     @SneakyThrows
-    private void extractPaginationUrls(Set<String> urls, Document document, Rule.Toc r) {
+    private void extractPaginationUrls(Set<String> urls, Document document, Rule.Toc r, String baseUri) {
         Elements elements = HtmlExtractor.select(document, r.getNextPage());
         // 下拉菜单一次性获取所有分页 URL
         if (CollUtil.isNotEmpty(elements) && elements.hasAttr(ATTR_VALUE.getValue())) {
@@ -103,17 +112,17 @@ public class TocParser extends Source {
             if (StrUtil.isBlank(nextUrl) || !Validator.isUrl(nextUrl)) break;
             urls.add(nextUrl);
 
-            document = fetchDocument(nextUrl, r, r.getTimeout());
+            document = fetchDocument(nextUrl, baseUri, r.getTimeout());
             document = handleCloudflareBypass(document, nextUrl);
             Thread.sleep(CrawlUtils.randomInterval(config));
         }
     }
 
     @SneakyThrows
-    private Document fetchDocument(String url, Rule.Toc r, int timeout) {
+    private Document fetchDocument(String url, String baseUri, int timeout) {
         try (Response resp = CrawlUtils.request(httpClient, url, timeout);
              InputStream is = resp.body().byteStream()) {
-            return Jsoup.parse(is, null, r.getBaseUri());
+            return Jsoup.parse(is, null, baseUri);
         }
     }
 
@@ -138,7 +147,7 @@ public class TocParser extends Source {
         return document;
     }
 
-    private List<Chapter> parseToc(Set<String> urls, int start, int end, Rule.Toc r) {
+    private List<Chapter> parseToc(Set<String> urls, int start, int end, Rule.Toc r, String baseUri) {
         List<String> urlList = new ArrayList<>(urls);
         Map<Integer, List<Element>> pageElements = new ConcurrentHashMap<>();
 
@@ -148,7 +157,7 @@ public class TocParser extends Source {
                 String pageUrl = urlList.get(i);
                 limiter.submit(() -> {
                     try {
-                        Document doc = fetchDocument(pageUrl, r, r.getTimeout());
+                        Document doc = fetchDocument(pageUrl, baseUri, r.getTimeout());
                         doc = handleCloudflareBypass(doc, pageUrl);
                         pageElements.put(pageIndex, extractElements(doc, r));
                     } catch (Exception e) {
@@ -165,11 +174,12 @@ public class TocParser extends Source {
             List<Element> elements = pageElements.get(i);
             if (elements == null) continue;
 
+            int safeStart = Math.max(1, start);
             int minIndex = Math.min(end, elements.size());
             if (r.isDesc()) {
-                for (int j = minIndex - 1; j >= start - 1; j--) addChapter(elements.get(j), toc, orderNumber++, r);
+                for (int j = minIndex - 1; j >= safeStart - 1; j--) addChapter(elements.get(j), toc, orderNumber++, r);
             } else {
-                for (int j = start - 1; j < minIndex; j++) addChapter(elements.get(j), toc, orderNumber++, r);
+                for (int j = safeStart - 1; j < minIndex; j++) addChapter(elements.get(j), toc, orderNumber++, r);
             }
         }
 

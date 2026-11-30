@@ -1,5 +1,8 @@
 package com.pcdd.sonovel.dsl.core;
 
+import lombok.Getter;
+
+@Getter
 public class Step {
 
     String lang;

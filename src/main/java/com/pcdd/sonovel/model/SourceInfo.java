@@ -13,6 +13,7 @@ public class SourceInfo {
     private String comment;
     private boolean needProxy;
     private boolean disabled;
+    private boolean searchSupported;
     private Integer delay;
     private Integer code;
 

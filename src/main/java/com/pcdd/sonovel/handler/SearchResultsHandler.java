@@ -3,6 +3,7 @@ package com.pcdd.sonovel.handler;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.util.StrUtil;
 import com.pcdd.sonovel.core.AppConfigLoader;
+import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.model.SearchResult;
 import lombok.experimental.UtilityClass;
 
@@ -19,6 +20,10 @@ public class SearchResultsHandler {
      * 优化源站搜索结果（过滤低相似度结果、按相似度降序）
      */
     public List<SearchResult> filterAndSort(List<SearchResult> list, String kw) {
+        return filterAndSort(list, kw, AppConfigLoader.APP_CONFIG);
+    }
+
+    public List<SearchResult> filterAndSort(List<SearchResult> list, String kw, AppConfig config) {
         if (CollUtil.isEmpty(list)) return list;
         if (StrUtil.isBlank(kw)) return list;
 
@@ -59,7 +64,7 @@ public class SearchResultsHandler {
 
         List<SearchResult> filtered = Collections.emptyList();
 
-        if (AppConfigLoader.APP_CONFIG.getSearchFilter() == 1) {
+        if (config != null && config.getSearchFilter() != null && config.getSearchFilter() == 1) {
             filtered = list.stream()
                     .filter(sr -> similarityMap.get(sr) > 0.25)  // 过滤低相似度搜索结果
                     .sorted(comparator)

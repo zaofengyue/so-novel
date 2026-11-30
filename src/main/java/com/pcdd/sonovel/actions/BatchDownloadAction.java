@@ -5,7 +5,10 @@ import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.lang.Console;
 import cn.hutool.core.util.StrUtil;
+import com.pcdd.sonovel.context.CrawlContext;
+import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.core.Crawler;
+import com.pcdd.sonovel.exception.CrawlAbortedException;
 import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.model.SearchResult;
 import com.pcdd.sonovel.parser.SearchParser;
@@ -59,7 +62,9 @@ public class BatchDownloadAction {
             if (split.length != 2) continue;
             String bookName = split[0];
             String author = split[1];
-            List<SearchResult> res = new SearchParser(config).parse(bookName);
+            AppConfig searchCfg = AppConfigLoader.snapshot();
+            searchCfg.setSourceId(config.getSourceId());
+            List<SearchResult> res = new SearchParser(CrawlContext.create(searchCfg)).parse(bookName);
             res.stream()
                     .filter(sr -> bookName.equals(sr.getBookName()) && author.equals(sr.getAuthor()))
                     .findFirst()
@@ -93,7 +98,13 @@ public class BatchDownloadAction {
                 String logTemplate = StrUtil.format(DIVIDER + " %s 《{}》({}) 进度: {}/{} " + DIVIDER,
                         sr.getBookName(), sr.getAuthor(), i + 1, downloadList.size());
                 Console.log("\n" + logTemplate.formatted("START"));
-                totalTime += new Crawler(config).crawl(sr.getUrl());
+                try {
+                    AppConfig taskCfg = AppConfigLoader.snapshot();
+                    taskCfg.setSourceId(config.getSourceId());
+                    totalTime += new Crawler(CrawlContext.create(taskCfg)).crawl(sr.getUrl());
+                } catch (CrawlAbortedException e) {
+                    Console.error(render("<== 下载中止: {}", "red"), e.getMessage());
+                }
                 Console.log(logTemplate.formatted("END") + "\n");
             }
 

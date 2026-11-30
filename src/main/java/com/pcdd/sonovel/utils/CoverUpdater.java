@@ -47,6 +47,10 @@ public class CoverUpdater {
      * 从不同来源获取最新封面
      */
     public String fetchCover(Book book, String coverUrl) {
+        return fetchCover(book, coverUrl, APP_CONFIG);
+    }
+
+    public String fetchCover(Book book, String coverUrl, AppConfig config) {
         Console.log("<== 正在获取最新封面地址...");
         book.setCoverUrl(StrUtil.emptyToDefault(coverUrl, DEFAULT_COVER));
 
@@ -56,7 +60,7 @@ public class CoverUpdater {
 
         try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Callable<String>> tasks = List.of(
-                    () -> fetchQidian(book),
+                    () -> fetchQidian(book, config),
                     () -> fetchZongheng(book),
                     () -> fetchQimao(book)
             );
@@ -94,12 +98,16 @@ public class CoverUpdater {
      * 起点中文网
      */
     public String fetchQidian(Book book) {
-        if (StrUtil.isBlank(APP_CONFIG.getQidianCookie())) return "";
+        return fetchQidian(book, APP_CONFIG);
+    }
+
+    public String fetchQidian(Book book, AppConfig config) {
+        if (config == null || StrUtil.isBlank(config.getQidianCookie())) return "";
         String url = StrUtil.format("https://www.qidian.com/so/{}.html", book.getBookName());
         try (HttpResponse resp = HttpRequest.get(url)
                 .headerMap(Map.of(
                         Header.USER_AGENT.getValue(), RandomUA.generate(),
-                        Header.COOKIE.getValue(), APP_CONFIG.getQidianCookie()
+                        Header.COOKIE.getValue(), config.getQidianCookie()
                 ), true)
                 .timeout(TIMEOUT)
                 .execute()) {

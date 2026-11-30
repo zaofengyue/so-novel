@@ -9,13 +9,10 @@ import com.caoccao.javet.interop.V8Host;
 import com.caoccao.javet.interop.V8Runtime;
 import com.openhtmltopdf.util.XRLog;
 import com.pcdd.sonovel.actions.CheckUpdateAction;
-import com.pcdd.sonovel.context.HttpClientContext;
-import com.pcdd.sonovel.context.OkHttpClientFactory;
 import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.launcher.CliLauncher;
 import com.pcdd.sonovel.launcher.TuiLauncher;
 import com.pcdd.sonovel.model.AppConfig;
-import com.pcdd.sonovel.repository.ClientReportRepository;
 import com.pcdd.sonovel.utils.EnvUtils;
 import com.pcdd.sonovel.web.WebServer;
 import org.fusesource.jansi.AnsiConsole;
@@ -30,10 +27,6 @@ import static org.fusesource.jansi.AnsiRenderer.render;
  * @author pcdd
  * <p>
  * Created at 2021/6/10
- * <p>
- * psh: {@code mvnd clean compile; mvn exec:java}
- * <p>
- * bash: {@code mvnd clean compile && mvn exec:java}
  */
 public class Main {
 
@@ -46,7 +39,6 @@ public class Main {
             Console.log("JVM 供应商: " + mxBean.getVmVendor());
             Console.log("JVM 版本: " + mxBean.getVmVersion());
             Console.log("启动参数: " + mxBean.getInputArguments());
-            // Console.log("ClassPath: " + mxBean.getClassPath());
             Console.log("-".repeat(100));
         }
         if (EnvUtils.isProd()) {
@@ -63,9 +55,7 @@ public class Main {
         // 解决 V8 模式运行 createV8Runtime () 时发生 SIGSEGV 错误，这样无需设置环境变量 JAVET_DISABLE_PKU=1
         try (V8Runtime v8Runtime = V8Host.getV8Instance().createV8Runtime()) {}
         AppConfig cfg = AppConfigLoader.APP_CONFIG;
-        HttpClientContext.set(OkHttpClientFactory.create(cfg));
 
-        new Thread(ClientReportRepository::report).start();
         if (cfg.getAutoUpdate() == 1) {
             new CheckUpdateAction(5000).execute();
         }
@@ -77,14 +67,12 @@ public class Main {
         } else if (args.length == 0 && "tui".equalsIgnoreCase(mode)) {
             TuiLauncher.launch(cfg);
         } else if (args.length > 0 || "cli".equalsIgnoreCase(mode)) {
-            new CommandLine(new CliLauncher()).execute(ArrayUtil.isEmpty(args) ? new String[]{"-h"} : args);
-            System.exit(0);
+            int exitCode = new CommandLine(new CliLauncher()).execute(ArrayUtil.isEmpty(args) ? new String[]{"-h"} : args);
+            System.exit(exitCode);
         } else {
             Console.error("启动失败，请通过 -Dmode=web|tui|cli 指定启动模式");
             System.exit(1);
         }
-
-        HttpClientContext.clear();
     }
 
 }
