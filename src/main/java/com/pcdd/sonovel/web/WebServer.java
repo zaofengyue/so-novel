@@ -16,12 +16,22 @@ import org.eclipse.jetty.util.Jetty;
 import org.eclipse.jetty.util.resource.ResourceFactory;
 
 import javax.imageio.ImageIO;
+import javax.swing.*;
+import javax.swing.event.PopupMenuEvent;
+import javax.swing.event.PopupMenuListener;
 import java.awt.*;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.awt.image.BufferedImage;
 import java.io.InputStream;
 import java.net.BindException;
 import java.net.URI;
+import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.fusesource.jansi.AnsiRenderer.render;
 
@@ -85,19 +95,29 @@ public class WebServer {
                 return;
             }
             Image icon = loadTrayImage();
+            boolean isWindows = System.getProperty("os.name", "").toLowerCase().contains("win");
+            if (isWindows) {
+                SwingUtilities.invokeLater(() -> installSwingTray(server, icon, accessUrl, port));
+            } else {
+                installAwtTray(server, icon, accessUrl, port);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void installAwtTray(Server server, Image icon, String accessUrl, int port) {
+        try {
             PopupMenu menu = new PopupMenu();
+            Font font = pickTrayFont();
+            menu.setFont(font);
 
             MenuItem openItem = new MenuItem("打开 WebUI (" + port + ")");
+            openItem.setFont(font);
             openItem.addActionListener(e -> openBrowserSilently(accessUrl));
 
             MenuItem exitItem = new MenuItem("退出 SoNovel");
-            exitItem.addActionListener(e -> {
-                try {
-                    server.stop();
-                } catch (Exception ignored) {
-                }
-                System.exit(0);
-            });
+            exitItem.setFont(font);
+            exitItem.addActionListener(e -> shutdownAndExit(server));
 
             menu.add(openItem);
             menu.addSeparator();
@@ -109,6 +129,140 @@ public class WebServer {
             SystemTray.getSystemTray().add(trayIcon);
         } catch (Throwable ignored) {
         }
+    }
+
+    private void installSwingTray(Server server, Image icon, String accessUrl, int port) {
+        try {
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception ignored) {
+            }
+
+            Font font = pickTrayFont();
+            JPopupMenu popup = new JPopupMenu();
+
+            JMenuItem openItem = new JMenuItem("打开 WebUI (" + port + ")");
+            openItem.setFont(font);
+            openItem.addActionListener(e -> openBrowserSilently(accessUrl));
+
+            JMenuItem exitItem = new JMenuItem("退出 SoNovel");
+            exitItem.setFont(font);
+            exitItem.addActionListener(e -> shutdownAndExit(server));
+
+            popup.add(openItem);
+            popup.addSeparator();
+            popup.add(exitItem);
+
+            JDialog owner = new JDialog((Frame) null);
+            owner.setUndecorated(true);
+            owner.setType(Window.Type.UTILITY);
+            owner.setAlwaysOnTop(true);
+            owner.setSize(1, 1);
+
+            owner.addWindowFocusListener(new WindowAdapter() {
+                @Override
+                public void windowLostFocus(WindowEvent e) {
+                    popup.setVisible(false);
+                    owner.setVisible(false);
+                }
+            });
+            popup.addPopupMenuListener(new PopupMenuListener() {
+                @Override
+                public void popupMenuWillBecomeVisible(PopupMenuEvent e) {
+                }
+
+                @Override
+                public void popupMenuWillBecomeInvisible(PopupMenuEvent e) {
+                    owner.setVisible(false);
+                }
+
+                @Override
+                public void popupMenuCanceled(PopupMenuEvent e) {
+                    owner.setVisible(false);
+                }
+            });
+
+            TrayIcon trayIcon = new TrayIcon(icon, "SoNovel WebUI (" + port + ")");
+            trayIcon.setImageAutoSize(true);
+            trayIcon.addActionListener(e -> openBrowserSilently(accessUrl));
+            trayIcon.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    if (e.isPopupTrigger()) {
+                        showTrayPopup(popup, owner, e);
+                    }
+                }
+
+                @Override
+                public void mouseReleased(MouseEvent e) {
+                    if (e.isPopupTrigger()) {
+                        showTrayPopup(popup, owner, e);
+                    }
+                }
+            });
+            SystemTray.getSystemTray().add(trayIcon);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void showTrayPopup(JPopupMenu popup, JDialog owner, MouseEvent e) {
+        SwingUtilities.invokeLater(() -> {
+            PointerInfo pointerInfo = MouseInfo.getPointerInfo();
+            Point pointer = pointerInfo != null ? pointerInfo.getLocation() : new Point(e.getXOnScreen(), e.getYOnScreen());
+            GraphicsConfiguration gc = findGraphicsConfig(pointer);
+            Rectangle bounds = gc.getBounds();
+            Insets insets = Toolkit.getDefaultToolkit().getScreenInsets(gc);
+
+            int minX = bounds.x + insets.left;
+            int minY = bounds.y + insets.top;
+            int maxX = bounds.x + bounds.width - insets.right;
+            int maxY = bounds.y + bounds.height - insets.bottom;
+
+            Dimension size = popup.getPreferredSize();
+            int x = Math.max(minX, Math.min(pointer.x, maxX - size.width));
+            int y = pointer.y - size.height;
+            if (y < minY) {
+                y = pointer.y;
+            }
+            y = Math.max(minY, Math.min(y, maxY - size.height));
+
+            owner.setLocation(x, y);
+            owner.setVisible(true);
+            owner.toFront();
+            owner.requestFocus();
+            popup.show(owner, 0, 0);
+        });
+    }
+
+    private GraphicsConfiguration findGraphicsConfig(Point p) {
+        for (GraphicsDevice gd : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+            GraphicsConfiguration gc = gd.getDefaultConfiguration();
+            if (gc.getBounds().contains(p)) {
+                return gc;
+            }
+        }
+        return GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice().getDefaultConfiguration();
+    }
+
+    private Font pickTrayFont() {
+        Set<String> available = new HashSet<>(Arrays.asList(
+                GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames()
+        ));
+        for (String name : new String[]{"Microsoft YaHei UI", "Microsoft YaHei", "微软雅黑", "PingFang SC", "Noto Sans CJK SC", "SimSun", "宋体"}) {
+            if (available.contains(name)) {
+                return new Font(name, Font.PLAIN, 12);
+            }
+        }
+        Font fallback = UIManager.getFont("MenuItem.font");
+        return fallback != null ? fallback : new Font(Font.DIALOG, Font.PLAIN, 12);
+    }
+
+    private void shutdownAndExit(Server server) {
+        try {
+            server.stop();
+        } catch (Exception ignored) {
+        }
+        System.exit(0);
     }
 
     private void openBrowserSilently(String url) {
