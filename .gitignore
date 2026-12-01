@@ -2,7 +2,7 @@ dist/
 downloads/
 logs/
 *.exe
-sonovel
+/sonovel
 build_*/
 config-dev.ini
 .idea/
