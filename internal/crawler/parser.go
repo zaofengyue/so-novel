@@ -3,7 +3,7 @@ package crawler
 import (
 	"context"
 	"fmt"
-	"html"
+	stdhtml "html"
 	"math/rand"
 	"net/http"
 	"net/url"
@@ -721,7 +721,7 @@ func formatChapterContent(extName, title, rawHTML string, r *model.ChapterRule) 
 		}
 		tagStripRe := regexp.MustCompile(`<[^>]+>`)
 		for _, p := range parts {
-			plain := html.UnescapeString(tagStripRe.ReplaceAllString(p, ""))
+			plain := stdhtml.UnescapeString(tagStripRe.ReplaceAllString(p, ""))
 			txt := cleanChapterText(plain, r.FilterTxt)
 			if txt != "" {
 				paragraphs = append(paragraphs, txt)
@@ -743,16 +743,16 @@ func formatChapterContent(extName, title, rawHTML string, r *model.ChapterRule) 
 
 	var out strings.Builder
 	out.WriteString("<h1>")
-	out.WriteString(html.EscapeString(title))
+	out.WriteString(stdhtml.EscapeString(title))
 	out.WriteString("</h1>\n")
 	for _, p := range paragraphs {
 		out.WriteString("<p>")
-		out.WriteString(html.EscapeString(p))
+		out.WriteString(stdhtml.EscapeString(p))
 		out.WriteString("</p>\n")
 	}
 	if strings.EqualFold(extName, "html") {
 		return fmt.Sprintf("<!DOCTYPE html><html lang=\"zh\"><head><meta charset=\"UTF-8\"><title>%s</title></head><body>\n%s</body></html>",
-			html.EscapeString(title), out.String())
+			stdhtml.EscapeString(title), out.String())
 	}
 	return out.String()
 }
