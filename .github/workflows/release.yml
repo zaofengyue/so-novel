@@ -30,6 +30,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 20
 
       - name: Resolve release tag
         id: meta
@@ -118,6 +120,19 @@ jobs:
           git tag -f "${{ steps.meta.outputs.release_tag }}"
           git push origin "refs/tags/${{ steps.meta.outputs.release_tag }}" --force
 
+      - name: Prepare Release Notes
+        shell: powershell
+        run: |
+          $tag = "${{ steps.meta.outputs.release_tag }}"
+          $firstLine = if (Test-Path CHANGELOG.md) { (Get-Content CHANGELOG.md -TotalCount 1) } else { "" }
+          if ($firstLine -match "^##\s+$([regex]::Escape($tag))\b") {
+            Copy-Item CHANGELOG.md release-notes.md -Force
+          } else {
+            $header = if ($tag -eq "main-dev") { "## $tag (Preview / v${{ steps.meta.outputs.app_version }})" } else { "## $tag" }
+            $commits = git log -n 15 --pretty=format:"- %s (%h)"
+            @($header, "", "### 更新记录", "") + $commits | Set-Content release-notes.md -Encoding UTF8
+          }
+
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:
@@ -126,7 +141,7 @@ jobs:
           prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           artifacts: "dist/*"
           token: ${{ secrets.GITHUB_TOKEN }}
-          bodyFile: "CHANGELOG.md"
+          bodyFile: "release-notes.md"
 
   docker:
     needs: release
