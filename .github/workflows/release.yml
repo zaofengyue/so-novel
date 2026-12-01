@@ -81,6 +81,16 @@ jobs:
           java-version: '21'
           cache: 'maven'
 
+      - name: Sync Maven version
+        if: steps.meta.outputs.app_version != '' && steps.meta.outputs.release_tag != 'main-dev'
+        shell: powershell
+        run: |
+          $ver = "${{ steps.meta.outputs.app_version }}"
+          $pomPath = Join-Path $PWD "pom.xml"
+          $content = [System.IO.File]::ReadAllText($pomPath, [System.Text.UTF8Encoding]::new($false))
+          $updated = ([regex]'(<artifactId>so-novel</artifactId>\s*<version>)([^<]+)(</version>)').Replace($content, "`${1}$ver`${3}", 1)
+          [System.IO.File]::WriteAllText($pomPath, $updated, [System.Text.UTF8Encoding]::new($false))
+
       - name: Build Windows Bundle
         shell: powershell
         run: bash bin/release-windows.sh

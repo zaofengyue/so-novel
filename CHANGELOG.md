@@ -1,13 +1,14 @@
-## v1.12.3 (2026-12-01)
+## v1.12.4 (2026-12-01)
 
 ### ✨ Features
 
-- 升级离线 WebUI（无外链 CDN，支持批量下载、单源精确搜索、目录预览、在线配置热更新、异步任务队列与实时进度推送）
-- 新增 Windows 无黑窗启动器 `sonovel-webui.exe`（自动打开浏览器 + 系统托盘菜单）及一键安装包 `SoNovel-Setup-windows-x64.exe`
-- 新增环境变量配置覆盖（`SONOVEL_*`）、可选 WebUI Token 鉴权、Linux/VPS 与 AlwaysData 启动脚本
-- 支持 GitHub Actions 一键手动触发发布正式版标签、多平台包、`.exe` 安装包与 Docker 镜像
+- WebUI 新增 **「运行日志」** 标签页：无黑窗模式下也可直接查看实时控制台输出（含搜索报错与启动日志）及 `logs/` 历史日志文件，支持错误筛选与自动刷新
+- 下载完成新增**失败章节汇总提示**（控制台、日志与 WebUI 任务状态同步显示失败章节数及章节名）
 
-### ♻️ Refactor & Fixes
+### 🐛 Bug Fixes & Security
 
-- 重构爬虫上下文与下载生命周期，移除第三方遥测统计依赖，修复代理路由与并发异常退出问题
-- 修正 `Releases` 自动匹配当前版本更新日志，避免发布说明显示旧版本内容
+- 修复 Windows 系统托盘右键菜单中文显示为 `□□` 方块的问题（改为 Swing `JPopupMenu` + 系统中文字体渲染）
+- 修复 Windows 换行符 `\r\n` 导致 `WebLogBuffer` 丢弃实时日志的问题，并将静态资源缓存策略设为 `no-cache`
+- 移除 `?token=` URL 查询参数认证、补充 `/logo.png` 白名单、增加基于 IP 的口令暴力破解限流
+- 完善 `ConfigServlet` 参数边界校验，并扩展日志敏感字段通用脱敏规则
+- 构建 `Releases` 时自动把手动输入的版本号同步写入 `pom.xml`，避免 WebUI 与安装包版本号不一致
