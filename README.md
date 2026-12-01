@@ -32,9 +32,9 @@
 
 1. **方式 1：安装程序（最简单）**
    - 在 [Releases](https://github.com/zaofengyue/so-novel/releases/latest) 下载 **`SoNovel-Setup-windows-x64.exe`**，双击安装即可（默认安装到当前用户目录，无需管理员权限，自动保留已有 `config.ini`）。
-   - 安装后可通过桌面/开始菜单快捷方式启动 **SoNovel WebUI**（`start-webui.bat`）或 **终端模式**（`sonovel.exe`）。
+   - 安装后可通过桌面/开始菜单快捷方式启动 **SoNovel WebUI**（`sonovel-webui.exe`）或 **终端模式**（`sonovel.exe`）。
 2. **方式 2：免安装便携压缩包**
-   - 下载 **`sonovel-windows.zip`**，解压后双击 `start-webui.bat` 启动网页版（`http://localhost:7765`），或双击 `sonovel.exe` 使用终端模式。
+   - 下载 **`sonovel-windows.zip`**，解压后双击 `sonovel-webui.exe` 启动无黑窗网页版（自动打开 `http://localhost:7765` 并驻留系统托盘），或双击 `sonovel.exe` 使用终端模式。
 3. **方式 3：PowerShell 一键安装**
    ```powershell
    irm https://raw.githubusercontent.com/zaofengyue/so-novel/main/bin/windows-install.ps1 | iex

@@ -66,7 +66,7 @@ public class TuiLauncher {
                 .addHeader("激活规则: " + config.getActiveRules())
                 .addHeader("导出格式: " + config.getExtName().toLowerCase())
                 .addHeader("下载路径: " + new File(config.getDownloadPath()).getAbsolutePath())
-                .addBody(render("首次使用请务必阅读 readme.txt，配置文件是 config.ini", "yellow"))
+                .addBody(render("配置文件为 config.ini，书源规则位于 rules 目录", "yellow"))
                 .print();
     }
 

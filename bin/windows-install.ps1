@@ -62,6 +62,6 @@ if ($backupConfig -and (Test-Path $backupConfig)) {
 }
 
 Write-Host "安装完成！安装目录: $installDir" -ForegroundColor Green
-Write-Host "双击 start-webui.bat 可启动网页版，或运行 sonovel.exe 启动终端版。" -ForegroundColor Yellow
+Write-Host "双击 sonovel-webui.exe 可启动无黑窗网页版，或运行 sonovel.exe 启动终端版。" -ForegroundColor Yellow
 Set-Location $installDir
 Start-Process "sonovel.exe"
