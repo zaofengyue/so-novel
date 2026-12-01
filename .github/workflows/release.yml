@@ -2,18 +2,77 @@ name: Releases
 
 on:
   workflow_dispatch:
+    inputs:
+      tag:
+        description: '版本号（如 v1.12.2；留空自动读 pom.xml 版本并打标签发正式版；填 dev 则发 main-dev 预览）'
+        type: string
+        default: ''
+      build_docker:
+        description: '同时构建并推送 Docker 镜像 (:latest / :dev)'
+        type: boolean
+        default: true
   push:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+  packages: write
+
 jobs:
   release:
     runs-on: windows-latest
-    permissions:
-      contents: write
+    outputs:
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      docker_tag: ${{ steps.meta.outputs.docker_tag }}
+      run_docker: ${{ steps.meta.outputs.run_docker }}
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        shell: powershell
+        run: |
+          [xml]$pom = Get-Content pom.xml
+          $pomVer = $pom.project.version
+          $inputTag = "${{ inputs.tag }}".Trim()
+
+          if ("${{ github.ref }}".StartsWith("refs/tags/")) {
+            $releaseTag = "${{ github.ref_name }}"
+            $isPrerelease = "false"
+            $dockerTag = "latest"
+            $appVer = $releaseTag.TrimStart('v')
+            $shouldCreateTag = "false"
+            $runDocker = "false"
+          } elseif ($inputTag -eq "dev") {
+            $releaseTag = "main-dev"
+            $isPrerelease = "true"
+            $dockerTag = "dev"
+            $appVer = $pomVer
+            $shouldCreateTag = "false"
+            $runDocker = if ("${{ inputs.build_docker }}" -eq "true") { "true" } else { "false" }
+          } else {
+            if ([string]::IsNullOrWhiteSpace($inputTag)) {
+              $releaseTag = "v$pomVer"
+              $appVer = $pomVer
+            } else {
+              $releaseTag = if ($inputTag.StartsWith("v")) { $inputTag } else { "v$inputTag" }
+              $appVer = $releaseTag.TrimStart('v')
+            }
+            $isPrerelease = "false"
+            $dockerTag = "latest"
+            $shouldCreateTag = "true"
+            $runDocker = if ("${{ inputs.build_docker }}" -eq "true") { "true" } else { "false" }
+          }
+
+          "release_tag=$releaseTag" >> $env:GITHUB_OUTPUT
+          "is_prerelease=$isPrerelease" >> $env:GITHUB_OUTPUT
+          "docker_tag=$dockerTag" >> $env:GITHUB_OUTPUT
+          "app_version=$appVer" >> $env:GITHUB_OUTPUT
+          "should_create_tag=$shouldCreateTag" >> $env:GITHUB_OUTPUT
+          "run_docker=$runDocker" >> $env:GITHUB_OUTPUT
 
       - name: Set up JDK and Maven
         uses: actions/setup-java@v5
@@ -40,7 +99,7 @@ jobs:
             choco install innosetup -y --no-progress
             $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
           }
-          & $iscc "/DAppVersion=${{ github.ref_name }}" bundle\sonovel-setup.iss
+          & $iscc "/DAppVersion=${{ steps.meta.outputs.app_version }}" bundle\sonovel-setup.iss
 
       - name: Build Linux & macOS Bundles
         shell: powershell
@@ -50,12 +109,30 @@ jobs:
           bash bin/release-macos.sh
           bash bin/release-macos.sh x64
 
+      - name: Create Git Tag on main
+        if: steps.meta.outputs.should_create_tag == 'true'
+        shell: powershell
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -f "${{ steps.meta.outputs.release_tag }}"
+          git push origin "refs/tags/${{ steps.meta.outputs.release_tag }}" --force
+
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:
-          tag: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'main-dev' }}
+          tag: ${{ steps.meta.outputs.release_tag }}
           allowUpdates: true
-          prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
+          prerelease: ${{ steps.meta.outputs.is_prerelease == 'true' }}
           artifacts: "dist/*"
           token: ${{ secrets.GITHUB_TOKEN }}
           bodyFile: "CHANGELOG.md"
+
+  docker:
+    needs: release
+    if: needs.release.outputs.run_docker == 'true'
+    uses: ./.github/workflows/docker-release.yml
+    with:
+      tag_type: ${{ needs.release.outputs.docker_tag }}
+      version_tag: ${{ needs.release.outputs.release_tag }}
+    secrets: inherit

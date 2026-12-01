@@ -2,12 +2,33 @@ name: Docker Release
 
 on:
   workflow_dispatch:
+    inputs:
+      tag_type:
+        description: '镜像标签类型（latest 为正式版，dev 为预览版）'
+        type: choice
+        default: 'latest'
+        options:
+          - latest
+          - dev
+      version_tag:
+        description: '可选版本号标签（如 v1.12.2）'
+        type: string
+        default: ''
+  workflow_call:
+    inputs:
+      tag_type:
+        type: string
+        default: 'latest'
+      version_tag:
+        type: string
+        default: ''
   push:
     tags:
       - 'v*'
 
 permissions:
   contents: read
+  packages: write
 
 jobs:
   build:
@@ -97,28 +118,30 @@ jobs:
         env:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          INPUT_TAG_TYPE: ${{ inputs.tag_type }}
+          INPUT_VERSION_TAG: ${{ inputs.version_tag }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
-            TAG="dev"
-          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             TAG="latest"
+            VER="$GITHUB_REF_NAME"
           else
-            exit 1
+            TAG="${INPUT_TAG_TYPE:-latest}"
+            VER="${INPUT_VERSION_TAG}"
           fi
 
           OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           TAGS="ghcr.io/${OWNER}/sonovel:${TAG}"
 
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            TAGS="${TAGS},ghcr.io/${OWNER}/sonovel:${GITHUB_REF_NAME}"
+          if [[ -n "$VER" && "$VER" != "main-dev" && "$VER" != "dev" ]]; then
+            TAGS="${TAGS},ghcr.io/${OWNER}/sonovel:${VER}"
           fi
 
           HAS_DH="false"
           if [[ -n "$DOCKERHUB_USERNAME" && -n "$DOCKERHUB_TOKEN" ]]; then
             DH_USER=$(echo "$DOCKERHUB_USERNAME" | tr '[:upper:]' '[:lower:]')
             TAGS="${TAGS},${DH_USER}/sonovel:${TAG}"
-            if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-              TAGS="${TAGS},${DH_USER}/sonovel:${GITHUB_REF_NAME}"
+            if [[ -n "$VER" && "$VER" != "main-dev" && "$VER" != "dev" ]]; then
+              TAGS="${TAGS},${DH_USER}/sonovel:${VER}"
             fi
             HAS_DH="true"
           fi
