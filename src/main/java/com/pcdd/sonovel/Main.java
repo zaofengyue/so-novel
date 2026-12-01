@@ -20,6 +20,8 @@ import picocli.CommandLine;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.RuntimeMXBean;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.fusesource.jansi.AnsiRenderer.render;
 
@@ -52,6 +54,7 @@ public class Main {
     }
 
     public static void main(String[] args) throws JavetException {
+        String[] cliArgs = applyJvmStyleArgs(args);
         // 解决 V8 模式运行 createV8Runtime () 时发生 SIGSEGV 错误，这样无需设置环境变量 JAVET_DISABLE_PKU=1
         try (V8Runtime v8Runtime = V8Host.getV8Instance().createV8Runtime()) {}
         AppConfig cfg = AppConfigLoader.APP_CONFIG;
@@ -64,15 +67,38 @@ public class Main {
 
         if (cfg.getWebEnabled() == 1) {
             new WebServer().start();
-        } else if (args.length == 0 && "tui".equalsIgnoreCase(mode)) {
+        } else if (cliArgs.length == 0 && "tui".equalsIgnoreCase(mode)) {
             TuiLauncher.launch(cfg);
-        } else if (args.length > 0 || "cli".equalsIgnoreCase(mode)) {
-            int exitCode = new CommandLine(new CliLauncher()).execute(ArrayUtil.isEmpty(args) ? new String[]{"-h"} : args);
+        } else if (cliArgs.length > 0 || "cli".equalsIgnoreCase(mode)) {
+            int exitCode = new CommandLine(new CliLauncher()).execute(ArrayUtil.isEmpty(cliArgs) ? new String[]{"-h"} : cliArgs);
             System.exit(exitCode);
         } else {
             Console.error("启动失败，请通过 -Dmode=web|tui|cli 指定启动模式");
             System.exit(1);
         }
+    }
+
+    /**
+     * 兼容 Launch4j 包装器将 -Dmode=... / -Dconfig.file=... 作为程序参数传入的情况
+     */
+    private static String[] applyJvmStyleArgs(String[] args) {
+        if (args == null || args.length == 0) {
+            return new String[0];
+        }
+        List<String> remaining = new ArrayList<>();
+        for (String arg : args) {
+            if (arg != null && arg.startsWith("-D") && arg.contains("=")) {
+                int eq = arg.indexOf('=');
+                String key = arg.substring(2, eq);
+                String val = arg.substring(eq + 1);
+                if ("mode".equals(key) || "config.file".equals(key)) {
+                    System.setProperty(key, val);
+                    continue;
+                }
+            }
+            remaining.add(arg);
+        }
+        return remaining.toArray(new String[0]);
     }
 
 }
