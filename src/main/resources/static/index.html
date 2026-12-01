@@ -20,6 +20,7 @@
         <span class="sse-dot" id="sseDot"></span>
         <span id="sseText">连接中...</span>
       </div>
+      <button class="btn btn-sm hidden" id="logoutBtn" type="button">退出登录</button>
       <button class="btn btn-sm" id="togglePrefsBtn" type="button">本地偏好</button>
     </div>
   </header>
@@ -282,6 +283,10 @@
           <label for="cfgQidianCookie">起点封面 Cookie</label>
           <input class="input" id="cfgQidianCookie" placeholder="可选，用于获取高清封面" type="text">
         </div>
+        <div class="field">
+          <label for="cfgWebToken">WebUI 访问口令</label>
+          <input class="input" id="cfgWebToken" placeholder="留空免密；输入新口令可启用或修改" type="password">
+        </div>
       </div>
     </div>
 
@@ -329,6 +334,21 @@
     <div class="modal-footer">
       <button class="btn" id="rangeModalCancel" type="button">取消</button>
       <button class="btn btn-primary" id="rangeModalConfirm" type="button">加入队列</button>
+    </div>
+  </div>
+</div>
+
+<!-- 口令验证弹窗 -->
+<div class="modal-backdrop hidden" id="authModal">
+  <div class="modal-card">
+    <h3 class="card-title" style="margin-bottom:8px">访问验证</h3>
+    <p class="muted" style="margin-top:0;margin-bottom:12px">当前服务器已开启访问口令保护，请输入口令后继续。</p>
+    <div class="field">
+      <label for="authTokenInput">访问口令</label>
+      <input class="input" id="authTokenInput" placeholder="请输入访问口令" type="password">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" id="authLoginBtn" type="button">登录</button>
     </div>
   </div>
 </div>

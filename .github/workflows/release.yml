@@ -32,6 +32,22 @@ jobs:
           bash bin/release-macos.sh
           bash bin/release-macos.sh x64
 
+      - name: Build Windows Installer (.exe)
+        shell: powershell
+        run: |
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc -and (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc -and (Test-Path "C:\Program Files\Inno Setup 6\ISCC.exe")) {
+            $iscc = "C:\Program Files\Inno Setup 6\ISCC.exe"
+          }
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          & $iscc "/DAppVersion=${{ github.ref_name }}" bundle\sonovel-setup.iss
+
       - name: Create Release
         uses: ncipollo/release-action@v1
         with:

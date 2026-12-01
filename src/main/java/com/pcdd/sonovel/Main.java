@@ -60,7 +60,7 @@ public class Main {
             new CheckUpdateAction(5000).execute();
         }
 
-        String mode = System.getProperty("mode", "tui");
+        String mode = AppConfigLoader.resolveLaunchMode();
 
         if (cfg.getWebEnabled() == 1) {
             new WebServer().start();

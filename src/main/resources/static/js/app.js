@@ -358,6 +358,7 @@ function renderConfigForm() {
   $('cfgProxyPort').value = c.proxyPort > 0 ? c.proxyPort : '';
   $('cfgCfBypass').value = c.cfBypass || '';
   $('cfgQidianCookie').value = c.qidianCookie || '';
+  $('cfgWebToken').value = c.webToken || '';
 }
 
 function renderUrlPreview() {
@@ -784,7 +785,8 @@ function bindEvents() {
       proxyHost: $('cfgProxyHost').value.trim(),
       proxyPort: $('cfgProxyPort').value ? Number($('cfgProxyPort').value) : 0,
       cfBypass: $('cfgCfBypass').value.trim(),
-      qidianCookie: $('cfgQidianCookie').value.trim()
+      qidianCookie: $('cfgQidianCookie').value.trim(),
+      webToken: $('cfgWebToken').value
     };
 
     try {
@@ -812,30 +814,79 @@ function closeRangeModal() {
   $('rangeModal').classList.add('hidden');
 }
 
+function openAuthModal() {
+  $('authTokenInput').value = '';
+  $('authModal').classList.remove('hidden');
+  setTimeout(() => $('authTokenInput').focus(), 50);
+}
+
+function closeAuthModal() {
+  $('authModal').classList.add('hidden');
+}
+
+async function initAuthenticatedData() {
+  const [cfg, tasks, books] = await Promise.all([
+    Api.getConfig(),
+    Api.getTasks(),
+    Api.getLocalBooks()
+  ]);
+  state.serverConfig = cfg || {};
+  state.tasks = tasks || [];
+  state.localBooks = books || [];
+  $('versionBadge').textContent = `v${state.serverConfig.version || 'dev'}`;
+  renderTasks();
+  renderLocalBooks();
+  await refreshSources(false);
+  renderConfigForm();
+  connectSse();
+}
+
+async function submitLogin() {
+  const token = $('authTokenInput').value;
+  if (!token) {
+    showToast('请输入访问口令', 'error');
+    return;
+  }
+  try {
+    await Api.login(token);
+    closeAuthModal();
+    $('logoutBtn').classList.remove('hidden');
+    await initAuthenticatedData();
+    showToast('验证成功', 'success');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
 async function bootstrap() {
   loadPrefs();
   bindEvents();
   renderSearchHistory();
 
+  window.addEventListener('sonovel:unauthorized', () => openAuthModal());
+  $('authLoginBtn').addEventListener('click', submitLogin);
+  $('authTokenInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') submitLogin();
+  });
+  $('logoutBtn').addEventListener('click', async () => {
+    await Api.logout().catch(() => {});
+    location.reload();
+  });
+
   try {
-    const [cfg, tasks, books] = await Promise.all([
-      Api.getConfig(),
-      Api.getTasks(),
-      Api.getLocalBooks()
-    ]);
-    state.serverConfig = cfg || {};
-    state.tasks = tasks || [];
-    state.localBooks = books || [];
-    $('versionBadge').textContent = `v${state.serverConfig.version || 'dev'}`;
-    renderTasks();
-    renderLocalBooks();
-    await refreshSources(false);
-    renderConfigForm();
+    const auth = await Api.getAuthStatus();
+    if (auth && auth.required) {
+      if (!auth.authenticated) {
+        $('sseText').textContent = '等待登录验证';
+        openAuthModal();
+        return;
+      }
+      $('logoutBtn').classList.remove('hidden');
+    }
+    await initAuthenticatedData();
   } catch (e) {
     showToast(`初始化失败: ${e.message}`, 'error');
   }
-
-  connectSse();
 }
 
 bootstrap();

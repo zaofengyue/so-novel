@@ -1,22 +1,37 @@
 package com.pcdd.sonovel.web;
 
 import cn.hutool.core.lang.Console;
+import cn.hutool.core.util.StrUtil;
 import com.pcdd.sonovel.core.AppConfigLoader;
+import com.pcdd.sonovel.web.filter.WebAuthFilter;
 import com.pcdd.sonovel.web.servlet.*;
+import jakarta.servlet.DispatcherType;
 import org.eclipse.jetty.ee11.servlet.DefaultServlet;
+import org.eclipse.jetty.ee11.servlet.FilterHolder;
 import org.eclipse.jetty.ee11.servlet.ServletContextHandler;
 import org.eclipse.jetty.ee11.servlet.ServletHolder;
 import org.eclipse.jetty.server.Server;
+import org.eclipse.jetty.server.ServerConnector;
 import org.eclipse.jetty.util.Jetty;
 import org.eclipse.jetty.util.resource.ResourceFactory;
+
+import java.util.EnumSet;
 
 import static org.fusesource.jansi.AnsiRenderer.render;
 
 public class WebServer {
 
     public void start() {
+        String host = AppConfigLoader.APP_CONFIG.getWebHost();
         int port = AppConfigLoader.APP_CONFIG.getWebPort();
-        Server server = new Server(port);
+        Server server = new Server();
+        ServerConnector connector = new ServerConnector(server);
+        if (StrUtil.isNotBlank(host)) {
+            connector.setHost(host);
+        }
+        connector.setPort(port);
+        server.addConnector(connector);
+
         ServletContextHandler context = createServletContext();
         registerServlets(context);
         server.setHandler(context);
@@ -24,7 +39,11 @@ public class WebServer {
             server.start();
             Console.log("SoNovel {}", "v" + AppConfigLoader.APP_CONFIG.getVersion());
             Console.log(render("✔ Web server started (Jetty {})", "green"), Jetty.VERSION);
-            Console.log(render("➜ Local: http://localhost:{}/", "blue"), port);
+            String displayHost = (StrUtil.isBlank(host) || "0.0.0.0".equals(host)) ? "localhost" : host;
+            Console.log(render("➜ Local: http://{}:{}/", "blue"), displayHost, port);
+            if (StrUtil.isNotBlank(AppConfigLoader.APP_CONFIG.getWebToken())) {
+                Console.log(render("🔒 WebUI 访问口令鉴权已开启", "yellow"));
+            }
             server.join();
         } catch (Exception e) {
             Console.error(e, render("✖ Startup failed.", "red"));
@@ -39,6 +58,11 @@ public class WebServer {
     }
 
     private void registerServlets(ServletContextHandler context) {
+        context.addFilter(new FilterHolder(new WebAuthFilter()), "/*", EnumSet.of(DispatcherType.REQUEST));
+
+        context.addServlet(AuthServlet.class, "/auth/status");
+        context.addServlet(AuthServlet.class, "/auth/login");
+        context.addServlet(AuthServlet.class, "/auth/logout");
         context.addServlet(BookFetchServlet.class, "/book-fetch");
         context.addServlet(BookTocPreviewServlet.class, "/book-toc");
         context.addServlet(BookDownloadServlet.class, "/book-download");

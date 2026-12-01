@@ -1,0 +1,41 @@
+#ifndef AppVersion
+  #define AppVersion "1.12.1"
+#endif
+
+[Setup]
+AppId={{7B6F5C4E-8F29-4A31-9B18-8E5D2D4C6E10}
+AppName=SoNovel
+AppVersion={#AppVersion}
+AppPublisher=zaofengyue
+AppPublisherURL=https://github.com/zaofengyue/so-novel
+DefaultDirName={localappdata}\SoNovel
+DefaultGroupName=SoNovel
+PrivilegesRequired=lowest
+DisableProgramGroupPage=yes
+OutputDir=..\dist
+OutputBaseFilename=SoNovel-Setup-windows-x64
+SetupIconFile=..\assets\logo.ico
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+CloseApplications=yes
+
+[Languages]
+Name: "english"; MessagesFile: "compiler:Default.isl"
+
+[Tasks]
+Name: "desktopicon"; Description: "Create desktop shortcut (WebUI)"; GroupDescription: "Additional shortcuts:"
+
+[Files]
+Source: "..\target\SoNovel\*"; DestDir: "{app}"; Excludes: "config.ini"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\target\SoNovel\config.ini"; DestDir: "{app}"; Flags: onlyifdoesntexist
+
+[Icons]
+Name: "{group}\SoNovel WebUI"; Filename: "{app}\start-webui.bat"; IconFilename: "{app}\sonovel.exe"; WorkingDir: "{app}"
+Name: "{group}\SoNovel 终端模式 (TUI)"; Filename: "{app}\sonovel.exe"; WorkingDir: "{app}"
+Name: "{group}\配置文件 (config.ini)"; Filename: "{app}\config.ini"
+Name: "{group}\卸载 SoNovel"; Filename: "{uninstallexe}"
+Name: "{userdesktop}\SoNovel WebUI"; Filename: "{app}\start-webui.bat"; IconFilename: "{app}\sonovel.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\start-webui.bat"; Description: "立即启动 SoNovel WebUI"; Flags: nowait postinstall skipifsilent shellexec

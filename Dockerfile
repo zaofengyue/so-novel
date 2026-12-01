@@ -1,24 +1,22 @@
-# 246.3 MB，Javet 的 native 库（libjavet.so）是为 glibc 构建的动态链接库而 eclipse-temurin:21-jre-alpine 基于 Alpine Linux，使用 musl libc（一种轻量级替代品）。Alpine 缺少 glibc 的动态链接器 ld-linux-x86-64.so.2，导致加载失败
-# FROM eclipse-temurin:21-jre-alpine
-
-# 构建阶段。基于 Ubuntu，326.5 MB
+# Javet 原生库（libjavet.so）依赖 glibc，不能使用基于 musl 的 Alpine 镜像
 FROM eclipse-temurin:21-jre-jammy
 
-# 声明目标架构参数，供当前构建阶段使用
 ARG TARGETARCH
 
 WORKDIR /sonovel
 
-# 根据目标架构复制对应的编译产物
 COPY docker-context/${TARGETARCH}/app.jar ./app.jar
 COPY docker-context/${TARGETARCH}/config.ini ./config.ini
 COPY docker-context/${TARGETARCH}/rules/ ./rules/
 
+RUN mkdir -p /sonovel/downloads /sonovel/logs
+
+# 默认以 WebUI 模式运行，并支持通过 SONOVEL_* 环境变量覆盖配置
+ENV SONOVEL_MODE=web \
+    SONOVEL_WEB_HOST=0.0.0.0 \
+    SONOVEL_WEB_PORT=7765 \
+    JAVA_OPTS=""
+
 EXPOSE 7765
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS \
-  -XX:+UseZGC \
-  -XX:+ZGenerational \
-  -Dfile.encoding=UTF-8 \
-  -Duser.timezone=GMT+08 \
-  -jar app.jar"]
+ENTRYPOINT ["sh", "-c", "exec java -XX:+UseG1GC -Xmx512m $JAVA_OPTS -Dfile.encoding=UTF-8 -Duser.timezone=GMT+08 -jar app.jar"]

@@ -32,8 +32,8 @@ import static org.fusesource.jansi.AnsiRenderer.render;
 public class CheckUpdateAction {
 
     private static final AppConfig APP_CONFIG = AppConfigLoader.APP_CONFIG;
-    private static final String RELEASE_URL = "https://api.github.com/repos/freeok/so-novel/releases";
-    private static final String ASSETS_URL = "https://github.com/freeok/so-novel/releases/download/{}/sonovel-{}.tar.gz";
+    private static final String RELEASE_URL = "https://api.github.com/repos/zaofengyue/so-novel/releases";
+    private static final String ASSETS_URL = "https://github.com/zaofengyue/so-novel/releases/download/{}/sonovel-{}.tar.gz";
     private final int timeoutMills;
 
     public CheckUpdateAction() {

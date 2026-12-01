@@ -2,11 +2,31 @@ const Api = {
   async requestJson(url, options = {}) {
     const resp = await fetch(url, options);
     const payload = await resp.json().catch(() => null);
+    if (resp.status === 401) {
+      window.dispatchEvent(new CustomEvent('sonovel:unauthorized'));
+      throw new Error((payload && payload.message) || '需要验证访问口令');
+    }
     if (!resp.ok || (payload && payload.code && payload.code >= 400)) {
       const msg = (payload && payload.message) ? payload.message : `请求失败 (HTTP ${resp.status})`;
       throw new Error(msg);
     }
     return payload ? payload.data : null;
+  },
+
+  getAuthStatus() {
+    return this.requestJson('/auth/status');
+  },
+
+  login(token) {
+    return this.requestJson('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token })
+    });
+  },
+
+  logout() {
+    return this.requestJson('/auth/logout', { method: 'POST' });
   },
 
   getConfig() {

@@ -46,7 +46,7 @@ copy_files() {
     cp "bundle/$JRE_FILENAME" "$TARGET_DIR"
     cp "target/app-jar-with-dependencies.jar" "$TARGET_DIR/app.jar"
     cp -r bundle/rules "$TARGET_DIR/"
-    cp bundle/config.ini bundle/sonovel.l4j.ini bundle/readme.txt CHANGELOG_ALL.md "$TARGET_DIR"
+    cp bundle/config.ini bundle/sonovel.l4j.ini bundle/start-webui.bat bundle/readme.txt CHANGELOG_ALL.md "$TARGET_DIR"
 }
 
 extract_jre() {
@@ -61,6 +61,11 @@ package_artifacts() {
     cd "$PROJECT_PATH/target"
     tar czf "$DIST_FILENAME" "$DIST_DIRNAME"
     mv "$DIST_FILENAME" "$DIST_PATH"
+    if command -v powershell.exe >/dev/null 2>&1; then
+        powershell.exe -NoProfile -Command "Compress-Archive -Path '$DIST_DIRNAME' -DestinationPath '..\dist\sonovel-windows.zip' -Force"
+    elif command -v zip >/dev/null 2>&1; then
+        zip -rq "$DIST_PATH/sonovel-windows.zip" "$DIST_DIRNAME"
+    fi
 }
 
 main() {

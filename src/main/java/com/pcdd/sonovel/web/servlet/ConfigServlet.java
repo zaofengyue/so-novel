@@ -18,7 +18,9 @@ public class ConfigServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) {
-        RespUtils.writeJson(resp, AppConfigLoader.snapshot());
+        AppConfig cfg = AppConfigLoader.snapshot();
+        cfg.setWebToken(StrUtil.isNotBlank(cfg.getWebToken()) ? "******" : "");
+        RespUtils.writeJson(resp, cfg);
     }
 
     @Override
@@ -48,8 +50,13 @@ public class ConfigServlet extends HttpServlet {
                 return;
             }
 
+            if ("******".equals(updated.getWebToken())) {
+                updated.setWebToken(AppConfigLoader.APP_CONFIG.getWebToken());
+            }
+
             AppConfig reloaded = AppConfigLoader.saveAndReload(updated);
             SourceUtils.reloadRules();
+            reloaded.setWebToken(StrUtil.isNotBlank(reloaded.getWebToken()) ? "******" : "");
             RespUtils.writeJson(resp, reloaded);
         } catch (Exception e) {
             RespUtils.writeError(resp, 500, "保存配置失败: " + e.getMessage());

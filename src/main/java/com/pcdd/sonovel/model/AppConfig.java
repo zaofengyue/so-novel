@@ -41,7 +41,9 @@ public class AppConfig {
 
     // [web]
     private Integer webEnabled;
+    private String webHost;
     private Integer webPort;
+    private String webToken;
 
     // [cookie]
     private String qidianCookie;

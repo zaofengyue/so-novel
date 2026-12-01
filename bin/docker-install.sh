@@ -8,7 +8,7 @@ set -e
 set -o pipefail
 
 # 获取最新版本号
-RESPONSE=$(curl -fsSL https://api.github.com/repos/freeok/so-novel/releases/latest)
+RESPONSE=$(curl -fsSL https://api.github.com/repos/zaofengyue/so-novel/releases/latest)
 LATEST_VERSION=$(echo "$RESPONSE" | grep -m1 '"tag_name":' | cut -d '"' -f4)
 
 if [[ -z "$LATEST_VERSION" ]]; then
@@ -50,8 +50,8 @@ download_file() {
 }
 
 # 下载 release 文件
-download_file "https://github.com/freeok/so-novel/releases/download/${LATEST_VERSION}/${TAR_NAME}" "$TAR_NAME"
-download_file "https://raw.githubusercontent.com/freeok/so-novel/main/Dockerfile" "Dockerfile"
+download_file "https://github.com/zaofengyue/so-novel/releases/download/${LATEST_VERSION}/${TAR_NAME}" "$TAR_NAME"
+download_file "https://raw.githubusercontent.com/zaofengyue/so-novel/main/Dockerfile" "Dockerfile"
 
 echo "📦 解压文件..."
 tar -zxf "${TAR_NAME}"

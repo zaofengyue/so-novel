@@ -45,6 +45,9 @@ public class AppConfigLoader {
      */
     public String resolveEffectiveConfigPath() {
         String configFilePath = System.getProperty("config.file");
+        if (StrUtil.isBlank(configFilePath)) {
+            configFilePath = System.getenv("SONOVEL_CONFIG_FILE");
+        }
         if (StrUtil.isNotBlank(configFilePath) && FileUtil.exist(configFilePath)) {
             return Paths.get(configFilePath).toAbsolutePath().toString();
         }
@@ -100,51 +103,79 @@ public class AppConfigLoader {
         cfg.setVersion(sys().getStr("version"));
 
         // [global]
-        cfg.setAutoUpdate(setting.getInt("auto-update", SELECTION_GLOBAL, 0));
-        cfg.setGhProxy(setting.getStr("gh-proxy", SELECTION_GLOBAL, ""));
-        cfg.setCfBypass(setting.getStr("cf-bypass", SELECTION_GLOBAL, null));
+        cfg.setAutoUpdate(envInt("SONOVEL_AUTO_UPDATE", setting.getInt("auto-update", SELECTION_GLOBAL, 0)));
+        cfg.setGhProxy(envStr("SONOVEL_GH_PROXY", setting.getStr("gh-proxy", SELECTION_GLOBAL, "")));
+        cfg.setCfBypass(envStr("SONOVEL_CF_BYPASS", setting.getStr("cf-bypass", SELECTION_GLOBAL, null)));
 
         // [download]
-        cfg.setDownloadPath(getStrOrDefault(setting, "download-path", SELECTION_DOWNLOAD, "downloads"));
-        cfg.setExtName(getStrOrDefault(setting, "extname", SELECTION_DOWNLOAD, "epub").toLowerCase());
-        cfg.setTxtEncoding(getStrOrDefault(setting, "txt-encoding", SELECTION_DOWNLOAD, "UTF-8"));
-        cfg.setPreserveChapterCache(setting.getInt("preserve-chapter-cache", SELECTION_DOWNLOAD, 0));
-        cfg.setEnableProgressbar(setting.getInt("enable-progressbar", SELECTION_DOWNLOAD, 1));
+        cfg.setDownloadPath(envStr("SONOVEL_DOWNLOAD_PATH", getStrOrDefault(setting, "download-path", SELECTION_DOWNLOAD, "downloads")));
+        cfg.setExtName(envStr("SONOVEL_EXTNAME", getStrOrDefault(setting, "extname", SELECTION_DOWNLOAD, "epub")).toLowerCase());
+        cfg.setTxtEncoding(envStr("SONOVEL_TXT_ENCODING", getStrOrDefault(setting, "txt-encoding", SELECTION_DOWNLOAD, "UTF-8")));
+        cfg.setPreserveChapterCache(envInt("SONOVEL_PRESERVE_CHAPTER_CACHE", setting.getInt("preserve-chapter-cache", SELECTION_DOWNLOAD, 0)));
+        cfg.setEnableProgressbar(envInt("SONOVEL_ENABLE_PROGRESSBAR", setting.getInt("enable-progressbar", SELECTION_DOWNLOAD, 1)));
 
         // [source]
-        cfg.setLanguage(getStrOrDefault(setting, "language", SELECTION_SOURCE, LangUtils.getCurrentLang()));
-        cfg.setActiveRules(getStrOrDefault(setting, "active-rules", SELECTION_SOURCE, "main.json"));
-        cfg.setSourceId(setting.getInt("source-id", SELECTION_SOURCE, -1));
-        cfg.setSearchLimit(setting.getInt("search-limit", SELECTION_SOURCE, -1));
-        cfg.setSearchFilter(setting.getInt("search-filter", SELECTION_SOURCE, 1));
+        cfg.setLanguage(envStr("SONOVEL_LANGUAGE", getStrOrDefault(setting, "language", SELECTION_SOURCE, LangUtils.getCurrentLang())));
+        cfg.setActiveRules(envStr("SONOVEL_ACTIVE_RULES", getStrOrDefault(setting, "active-rules", SELECTION_SOURCE, "main.json")));
+        cfg.setSourceId(envInt("SONOVEL_SOURCE_ID", setting.getInt("source-id", SELECTION_SOURCE, -1)));
+        cfg.setSearchLimit(envInt("SONOVEL_SEARCH_LIMIT", setting.getInt("search-limit", SELECTION_SOURCE, -1)));
+        cfg.setSearchFilter(envInt("SONOVEL_SEARCH_FILTER", setting.getInt("search-filter", SELECTION_SOURCE, 1)));
 
         // [crawl]
-        cfg.setConcurrency(setting.getInt("concurrency", SELECTION_CRAWL, -1));
-        cfg.setMinInterval(setting.getInt("min-interval", SELECTION_CRAWL, 200));
-        cfg.setMaxInterval(setting.getInt("max-interval", SELECTION_CRAWL, 400));
-        cfg.setEnableRetry(setting.getInt("enable-retry", SELECTION_CRAWL, 1));
-        cfg.setMaxRetries(setting.getInt("max-retries", SELECTION_CRAWL, 5));
-        cfg.setRetryMinInterval(setting.getInt("retry-min-interval", SELECTION_CRAWL, 2000));
-        cfg.setRetryMaxInterval(setting.getInt("retry-max-interval", SELECTION_CRAWL, 4000));
+        cfg.setConcurrency(envInt("SONOVEL_CONCURRENCY", setting.getInt("concurrency", SELECTION_CRAWL, -1)));
+        cfg.setMinInterval(envInt("SONOVEL_MIN_INTERVAL", setting.getInt("min-interval", SELECTION_CRAWL, 200)));
+        cfg.setMaxInterval(envInt("SONOVEL_MAX_INTERVAL", setting.getInt("max-interval", SELECTION_CRAWL, 400)));
+        cfg.setEnableRetry(envInt("SONOVEL_ENABLE_RETRY", setting.getInt("enable-retry", SELECTION_CRAWL, 1)));
+        cfg.setMaxRetries(envInt("SONOVEL_MAX_RETRIES", setting.getInt("max-retries", SELECTION_CRAWL, 5)));
+        cfg.setRetryMinInterval(envInt("SONOVEL_RETRY_MIN_INTERVAL", setting.getInt("retry-min-interval", SELECTION_CRAWL, 2000)));
+        cfg.setRetryMaxInterval(envInt("SONOVEL_RETRY_MAX_INTERVAL", setting.getInt("retry-max-interval", SELECTION_CRAWL, 4000)));
 
         // [web]
-        String mode = System.getProperty("mode", "tui");
+        String mode = resolveLaunchMode();
         if ("web".equalsIgnoreCase(mode)) {
             cfg.setWebEnabled(1);
         } else {
             cfg.setWebEnabled(setting.getInt("enabled", SELECTION_WEB, 0));
         }
-        cfg.setWebPort(setting.getInt("port", SELECTION_WEB, 7765));
+        cfg.setWebHost(envStr("SONOVEL_WEB_HOST", getStrOrDefault(setting, "host", SELECTION_WEB, "0.0.0.0")));
+        cfg.setWebPort(envInt("SONOVEL_WEB_PORT", setting.getInt("port", SELECTION_WEB, 7765)));
+        cfg.setWebToken(envStr("SONOVEL_WEB_TOKEN", setting.getStr("token", SELECTION_WEB, "")));
 
         // [cookie]
-        cfg.setQidianCookie(setting.getStr("qidian", SELECTION_COOKIE, ""));
+        cfg.setQidianCookie(envStr("SONOVEL_QIDIAN_COOKIE", setting.getStr("qidian", SELECTION_COOKIE, "")));
 
         // [proxy]
-        cfg.setProxyEnabled(setting.getInt("enabled", SELECTION_PROXY, 0));
-        cfg.setProxyHost(getStrOrDefault(setting, "host", SELECTION_PROXY, "127.0.0.1"));
-        cfg.setProxyPort(setting.getInt("port", SELECTION_PROXY, 7890));
+        cfg.setProxyEnabled(envInt("SONOVEL_PROXY_ENABLED", setting.getInt("enabled", SELECTION_PROXY, 0)));
+        cfg.setProxyHost(envStr("SONOVEL_PROXY_HOST", getStrOrDefault(setting, "host", SELECTION_PROXY, "127.0.0.1")));
+        cfg.setProxyPort(envInt("SONOVEL_PROXY_PORT", setting.getInt("port", SELECTION_PROXY, 7890)));
 
         return cfg;
+    }
+
+    public String resolveLaunchMode() {
+        String sysMode = System.getProperty("mode");
+        if (StrUtil.isNotBlank(sysMode)) {
+            return sysMode;
+        }
+        String envMode = System.getenv("SONOVEL_MODE");
+        return StrUtil.isNotBlank(envMode) ? envMode : "tui";
+    }
+
+    private String envStr(String envName, String fallback) {
+        String val = System.getenv(envName);
+        return StrUtil.isNotBlank(val) ? val.strip() : fallback;
+    }
+
+    private Integer envInt(String envName, Integer fallback) {
+        String val = System.getenv(envName);
+        if (StrUtil.isBlank(val)) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(val.strip());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     private Map<String, Map<String, String>> buildIniUpdates(AppConfig cfg) {
@@ -181,6 +212,12 @@ public class AppConfigLoader {
         crawl.put("retry-min-interval", strInt(cfg.getRetryMinInterval(), 2000));
         crawl.put("retry-max-interval", strInt(cfg.getRetryMaxInterval(), 4000));
         map.put(SELECTION_CRAWL, crawl);
+
+        if (cfg.getWebToken() != null) {
+            Map<String, String> web = new LinkedHashMap<>();
+            web.put("token", StrUtil.nullToEmpty(cfg.getWebToken()));
+            map.put(SELECTION_WEB, web);
+        }
 
         Map<String, String> cookie = new LinkedHashMap<>();
         cookie.put("qidian", StrUtil.nullToEmpty(cfg.getQidianCookie()));
