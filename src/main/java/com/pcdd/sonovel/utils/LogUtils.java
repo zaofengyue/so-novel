@@ -154,8 +154,8 @@ public class LogUtils {
             return text;
         }
         return text
-                .replaceAll("(?i)(w_tsfp|sonovel_token)=[^;\\s&]+", "$1=***")
-                .replaceAll("(?i)(X-Auth-Token\\s*[:=]\\s*)[^\\s,;]+", "$1***");
+                .replaceAll("(?im)^([^\\r\\n]*?\\b(?:Authorization|Proxy-Authorization|X-Auth-Token|Cookie|Set-Cookie)\\s*:\\s*)[^\\r\\n]+", "$1***")
+                .replaceAll("(?i)\\b(w_tsfp|sonovel_token|token|password|passwd|secret|cookie)\\s*([:=])\\s*([^\\s;,&\"'}\\]]+)", "$1$2***");
     }
 
     private String getStackTrace(Throwable t) {

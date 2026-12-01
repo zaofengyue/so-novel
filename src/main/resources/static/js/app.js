@@ -787,6 +787,7 @@ function bindEvents() {
   $('logSourceSelect').addEventListener('change', (e) => {
     state.logSource = e.target.value || 'runtime';
     $('clearLogsBtn').classList.toggle('hidden', state.logSource !== 'runtime');
+    syncLogPolling();
     refreshLogs();
   });
   $('logFilterSelect').addEventListener('change', (e) => {
@@ -897,9 +898,9 @@ function renderLogs() {
 
 function syncLogPolling() {
   stopLogPolling();
-  if (state.activeTab === 'logs' && $('logAutoRefresh').checked) {
+  if (state.activeTab === 'logs' && state.logSource === 'runtime' && $('logAutoRefresh').checked) {
     state.logTimer = setInterval(() => {
-      if (state.activeTab === 'logs' && !document.hidden) {
+      if (state.activeTab === 'logs' && state.logSource === 'runtime' && !document.hidden) {
         refreshLogs();
       }
     }, 2500);

@@ -5,6 +5,7 @@ import cn.hutool.core.util.StrUtil;
 import com.pcdd.sonovel.utils.LogUtils;
 import lombok.experimental.UtilityClass;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
@@ -33,15 +34,31 @@ public class WebLogBuffer {
     private static final Pattern ANSI_PATTERN = Pattern.compile("\u001B\\[[0-9;?]*[A-Za-z]");
     private static final AtomicBoolean INSTALLED = new AtomicBoolean(false);
     private static final Deque<String> RUNTIME_LINES = new ArrayDeque<>(MAX_RUNTIME_LINES);
+    private static volatile PrintStream origOut;
+    private static volatile PrintStream origErr;
 
     public synchronized void install() {
         if (!INSTALLED.compareAndSet(false, true)) {
             return;
         }
-        PrintStream origOut = System.out;
-        PrintStream origErr = System.err;
+        origOut = System.out;
+        origErr = System.err;
         System.setOut(new PrintStream(new TeeLineOutputStream(origOut), true, StandardCharsets.UTF_8));
         System.setErr(new PrintStream(new TeeLineOutputStream(origErr), true, StandardCharsets.UTF_8));
+    }
+
+    public synchronized void uninstall() {
+        if (!INSTALLED.compareAndSet(true, false)) {
+            return;
+        }
+        if (origOut != null) {
+            System.setOut(origOut);
+            origOut = null;
+        }
+        if (origErr != null) {
+            System.setErr(origErr);
+            origErr = null;
+        }
     }
 
     public List<String> getRuntimeLines(int limit) {
@@ -95,13 +112,17 @@ public class WebLogBuffer {
                 throw new IllegalArgumentException("日志文件不存在: " + fileName);
             }
             int safeLimit = clampLimit(limit);
-            List<String> allLines = Files.readAllLines(target, StandardCharsets.UTF_8);
-            int start = Math.max(0, allLines.size() - safeLimit);
-            List<String> out = new ArrayList<>(allLines.size() - start);
-            for (int i = start; i < allLines.size(); i++) {
-                out.add(LogUtils.sanitize(allLines.get(i)));
+            Deque<String> tail = new ArrayDeque<>(safeLimit);
+            try (BufferedReader reader = Files.newBufferedReader(target, StandardCharsets.UTF_8)) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (tail.size() >= safeLimit) {
+                        tail.pollFirst();
+                    }
+                    tail.addLast(LogUtils.sanitize(line));
+                }
             }
-            return out;
+            return new ArrayList<>(tail);
         } catch (IllegalArgumentException e) {
             throw e;
         } catch (IOException e) {

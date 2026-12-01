@@ -103,9 +103,10 @@ class DslAndConfigTest {
         AuthRateLimiter.recordSuccess(ip);
         assertFalse(AuthRateLimiter.isBlocked(ip));
 
-        String redacted = LogUtils.sanitize("Cookie: w_tsfp=secret123; sonovel_token=abc456; X-Auth-Token: mypass");
+        String redacted = LogUtils.sanitize("Authorization: Bearer topsecret\nCookie: a=1; b=2\nw_tsfp=secret123; password=mypass");
+        assertFalse(redacted.contains("topsecret"));
+        assertFalse(redacted.contains("a=1"));
         assertFalse(redacted.contains("secret123"));
-        assertFalse(redacted.contains("abc456"));
         assertFalse(redacted.contains("mypass"));
 
         CrawlContext ctx = CrawlContext.create(AppConfigLoader.snapshot());
@@ -115,14 +116,18 @@ class DslAndConfigTest {
         assertThrows(IllegalArgumentException.class, () -> WebLogBuffer.readLogFile("../config.ini", 10));
         WebLogBuffer.clearRuntime();
         WebLogBuffer.install();
-        System.out.println("\u001B[31m搜索出错 w_tsfp=secret_val\u001B[0m");
-        var lines = WebLogBuffer.getRuntimeLines(10);
-        assertFalse(lines.isEmpty());
-        String lastLine = lines.get(lines.size() - 1);
-        assertTrue(lastLine.contains("搜索出错"));
-        assertFalse(lastLine.contains("secret_val"));
-        assertFalse(lastLine.contains("\u001B"));
-        WebLogBuffer.clearRuntime();
+        try {
+            System.out.println("\u001B[31m搜索出错 w_tsfp=secret_val\u001B[0m");
+            var lines = WebLogBuffer.getRuntimeLines(10);
+            assertFalse(lines.isEmpty());
+            String lastLine = lines.get(lines.size() - 1);
+            assertTrue(lastLine.contains("搜索出错"));
+            assertFalse(lastLine.contains("secret_val"));
+            assertFalse(lastLine.contains("\u001B"));
+        } finally {
+            WebLogBuffer.clearRuntime();
+            WebLogBuffer.uninstall();
+        }
     }
 
 }
