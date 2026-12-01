@@ -641,7 +641,7 @@ func parseOptionalInt(raw, errMsg string) (*int, error) {
 	}
 	v, err := strconv.Atoi(raw)
 	if err != nil {
-		return nil, fmt.Errorf(errMsg)
+		return nil, fmt.Errorf("%s", errMsg)
 	}
 	return &v, nil
 }

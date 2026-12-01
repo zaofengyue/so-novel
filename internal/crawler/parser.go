@@ -396,10 +396,10 @@ func ParseToc(ctx context.Context, cfg model.AppConfig, client *http.Client, rul
 			if m := re.FindStringSubmatch(bookURL); len(m) > 1 {
 				id := m[1]
 				if strings.Contains(baseURI, "%s") {
-					baseURI = fmt.Sprintf(baseURI, id)
+					baseURI = strings.Replace(baseURI, "%s", id, 1)
 				}
 				if strings.Contains(rToc.URL, "%s") {
-					tocURL = fmt.Sprintf(rToc.URL, id)
+					tocURL = strings.Replace(rToc.URL, "%s", id, 1)
 				}
 			}
 		}
@@ -777,7 +777,7 @@ func processSearchURL(rawURL, keyword string) (string, error) {
 		return dsl.Run(rawURL, keyword, true)
 	}
 	if strings.Contains(rawURL, "%s") {
-		return fmt.Sprintf(rawURL, url.QueryEscape(keyword)), nil
+		return strings.Replace(rawURL, "%s", url.QueryEscape(keyword), 1), nil
 	}
 	return rawURL, nil
 }
