@@ -135,6 +135,9 @@ public class WebLogBuffer {
             return;
         }
         String text = rawLine;
+        while (text.endsWith("\r")) {
+            text = text.substring(0, text.length() - 1);
+        }
         int lastCr = text.lastIndexOf('\r');
         if (lastCr >= 0) {
             text = text.substring(lastCr + 1);

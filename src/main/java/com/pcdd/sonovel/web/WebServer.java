@@ -331,8 +331,9 @@ public class WebServer {
         context.addServlet(LogServlet.class, "/logs/clear");
 
         ServletHolder staticHolder = new ServletHolder("default", DefaultServlet.class);
-        // 不显示目录列表，但子文件依然可访问
+        // 不显示目录列表，但子文件依然可访问；禁用强缓存防止升级后前端仍命中旧页面
         staticHolder.setInitParameter("dirAllowed", "false");
+        staticHolder.setInitParameter("cacheControl", "no-cache");
         context.addServlet(staticHolder, "/");
     }
 

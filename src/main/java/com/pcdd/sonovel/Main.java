@@ -15,6 +15,7 @@ import com.pcdd.sonovel.launcher.TuiLauncher;
 import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.utils.EnvUtils;
 import com.pcdd.sonovel.web.WebServer;
+import com.pcdd.sonovel.web.service.WebLogBuffer;
 import org.fusesource.jansi.AnsiConsole;
 import picocli.CommandLine;
 
@@ -58,12 +59,14 @@ public class Main {
         // 解决 V8 模式运行 createV8Runtime () 时发生 SIGSEGV 错误，这样无需设置环境变量 JAVET_DISABLE_PKU=1
         try (V8Runtime v8Runtime = V8Host.getV8Instance().createV8Runtime()) {}
         AppConfig cfg = AppConfigLoader.APP_CONFIG;
+        String mode = AppConfigLoader.resolveLaunchMode();
+        if (cfg.getWebEnabled() == 1 || "web".equalsIgnoreCase(mode)) {
+            WebLogBuffer.install();
+        }
 
         if (cfg.getAutoUpdate() == 1) {
             new CheckUpdateAction(5000).execute();
         }
-
-        String mode = AppConfigLoader.resolveLaunchMode();
 
         if (cfg.getWebEnabled() == 1) {
             new WebServer().start();

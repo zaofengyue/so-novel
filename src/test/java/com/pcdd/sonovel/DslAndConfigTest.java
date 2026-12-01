@@ -118,12 +118,13 @@ class DslAndConfigTest {
         WebLogBuffer.install();
         try {
             System.out.println("\u001B[31m搜索出错 w_tsfp=secret_val\u001B[0m");
+            System.out.print("Windows CRLF line\r\n");
             var lines = WebLogBuffer.getRuntimeLines(10);
-            assertFalse(lines.isEmpty());
-            String lastLine = lines.get(lines.size() - 1);
-            assertTrue(lastLine.contains("搜索出错"));
-            assertFalse(lastLine.contains("secret_val"));
-            assertFalse(lastLine.contains("\u001B"));
+            assertEquals(2, lines.size());
+            assertTrue(lines.get(0).contains("搜索出错"));
+            assertFalse(lines.get(0).contains("secret_val"));
+            assertFalse(lines.get(0).contains("\u001B"));
+            assertTrue(lines.get(1).contains("Windows CRLF line"));
         } finally {
             WebLogBuffer.clearRuntime();
             WebLogBuffer.uninstall();
