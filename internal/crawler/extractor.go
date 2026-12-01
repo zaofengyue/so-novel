@@ -3,6 +3,7 @@ package crawler
 import (
 	"bytes"
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/PuerkitoBio/goquery"
@@ -10,6 +11,8 @@ import (
 	"github.com/zaofengyue/so-novel/internal/dsl"
 	"golang.org/x/net/html"
 )
+
+var dslOrAttrSuffixPattern = regexp.MustCompile(`@(js:|java:|href|src|content|value)`)
 
 type ContentType int
 
@@ -30,9 +33,8 @@ func StripSelector(query string) string {
 	if query == "" {
 		return ""
 	}
-	idx := strings.IndexByte(query, '@')
-	if idx > 0 {
-		return query[:idx]
+	if loc := dslOrAttrSuffixPattern.FindStringIndex(query); loc != nil && loc[0] > 0 {
+		return query[:loc[0]]
 	}
 	return query
 }
