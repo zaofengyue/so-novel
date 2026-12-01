@@ -3,6 +3,8 @@ package com.pcdd.sonovel.web.model;
 import lombok.Builder;
 import lombok.Data;
 
+import java.util.List;
+
 @Data
 @Builder
 public class DownloadTaskInfo {
@@ -19,6 +21,8 @@ public class DownloadTaskInfo {
     private DownloadTaskStatus status;
     private long completed;
     private int total;
+    private Integer failedCount;
+    private List<String> failedChapters;
     private String message;
     private Double elapsedSeconds;
     private long createdAt;

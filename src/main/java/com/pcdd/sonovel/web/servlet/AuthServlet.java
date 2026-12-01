@@ -2,6 +2,7 @@ package com.pcdd.sonovel.web.servlet;
 
 import cn.hutool.core.util.StrUtil;
 import com.pcdd.sonovel.core.AppConfigLoader;
+import com.pcdd.sonovel.web.filter.AuthRateLimiter;
 import com.pcdd.sonovel.web.filter.WebAuthFilter;
 import com.pcdd.sonovel.web.util.RespUtils;
 import jakarta.servlet.http.Cookie;
@@ -45,6 +46,12 @@ public class AuthServlet extends HttpServlet {
             return;
         }
 
+        String clientIp = AuthRateLimiter.clientIp(req);
+        if (AuthRateLimiter.isBlocked(clientIp)) {
+            RespUtils.writeError(resp, 429, "口令错误次数过多，请 5 分钟后再试");
+            return;
+        }
+
         Map<?, ?> body = RespUtils.readJsonBody(req, Map.class);
         String token = body != null && body.get("token") != null ? String.valueOf(body.get("token")) : "";
         boolean ok = MessageDigest.isEqual(
@@ -52,9 +59,16 @@ public class AuthServlet extends HttpServlet {
                 token.getBytes(StandardCharsets.UTF_8)
         );
         if (!ok) {
+            long lockSec = AuthRateLimiter.recordFailure(clientIp);
+            if (lockSec > 0) {
+                RespUtils.writeError(resp, 429, "口令错误次数过多，请 5 分钟后再试");
+                return;
+            }
             RespUtils.writeError(resp, 401, "访问口令错误");
             return;
         }
+
+        AuthRateLimiter.recordSuccess(clientIp);
 
         Cookie cookie = new Cookie(WebAuthFilter.COOKIE_NAME, token);
         cookie.setPath("/");

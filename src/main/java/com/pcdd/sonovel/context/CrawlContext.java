@@ -11,6 +11,9 @@ import lombok.Getter;
 import okhttp3.OkHttpClient;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * 单次抓取/下载任务的显式上下文，替代隐式 ThreadLocal 状态
@@ -22,6 +25,7 @@ public class CrawlContext {
     @Getter
     private final HttpClientRouter clientRouter;
     private final DownloadProgressListener progressListener;
+    private final List<String> failedChapters = Collections.synchronizedList(new ArrayList<>());
     private volatile Book book;
     private volatile File logFile;
     private volatile boolean cancelled;
@@ -83,6 +87,17 @@ public class CrawlContext {
     public void notifyProgress(long current, int total) {
         if (progressListener != null) {
             progressListener.onProgress(current, total);
+        }
+    }
+
+    public void recordFailedChapter(String title) {
+        String safeTitle = StrUtil.blankToDefault(StrUtil.trim(title), "未知章节");
+        failedChapters.add(safeTitle);
+    }
+
+    public List<String> getFailedChapters() {
+        synchronized (failedChapters) {
+            return List.copyOf(failedChapters);
         }
     }
 

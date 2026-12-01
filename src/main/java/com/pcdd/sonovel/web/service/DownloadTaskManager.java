@@ -141,14 +141,27 @@ public class DownloadTaskManager {
         try {
             double elapsed = new Crawler(entry.context).crawl(targetUrl, startChapter, endChapter);
             Book book = entry.context.getBook();
+            List<String> failedChapters = entry.context.getFailedChapters();
+            String doneMsg;
+            if (failedChapters.isEmpty()) {
+                doneMsg = "下载完成";
+            } else {
+                String preview = String.join("、", failedChapters.subList(0, Math.min(3, failedChapters.size())));
+                String suffix = failedChapters.size() > 3 ? " 等" : "";
+                doneMsg = StrUtil.format("下载完成（共 {} 章失败：{}{}，详见日志）", failedChapters.size(), preview, suffix);
+            }
             synchronized (info) {
                 if (book != null) {
                     info.setBookName(book.getBookName());
                     info.setAuthor(book.getAuthor());
                 }
                 info.setStatus(DownloadTaskStatus.COMPLETED);
+                info.setFailedCount(failedChapters.size());
+                info.setFailedChapters(failedChapters.size() > 20
+                        ? List.copyOf(failedChapters.subList(0, 20))
+                        : failedChapters);
                 info.setElapsedSeconds(NumberUtil.round(elapsed, 2).doubleValue());
-                info.setMessage("下载完成");
+                info.setMessage(doneMsg);
                 info.setUpdatedAt(System.currentTimeMillis());
             }
             broadcastTaskUpdate(info);

@@ -28,6 +28,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.fusesource.jansi.AnsiRenderer.render;
 
@@ -143,6 +144,7 @@ public class Crawler {
 
         ProgressBar finalProgressBar = progressBar;
         AtomicInteger completed = new AtomicInteger(0);
+        AtomicReference<CrawlAbortedException> abortedError = new AtomicReference<>();
         int notifyStep = Math.max(1, Math.min(20, toc.size() / 20));
         context.notifyProgress(0, toc.size());
 
@@ -150,22 +152,33 @@ public class Crawler {
             // IO 密集任务，瓶颈在网络和磁盘而不是 CPU
             try (var limiter = new VirtualThreadLimiter(maxConcurrent)) {
                 for (Chapter item : toc) {
-                    if (context.isCancelled()) {
+                    if (context.isCancelled() || abortedError.get() != null) {
                         break;
                     }
                     limiter.submit(() -> {
-                        if (context.isCancelled()) {
+                        if (context.isCancelled() || abortedError.get() != null) {
                             return;
                         }
-                        createChapterFile(chapterParser.parse(item));
-
-                        long currentIndex = completed.incrementAndGet();
-                        if (finalProgressBar != null) {
-                            finalProgressBar.stepTo(currentIndex);
-                        }
-
-                        if (currentIndex % notifyStep == 0 || currentIndex == toc.size()) {
-                            context.notifyProgress(currentIndex, toc.size());
+                        try {
+                            Chapter parsed = chapterParser.parse(item);
+                            if (parsed == null || !createChapterFile(parsed)) {
+                                context.recordFailedChapter(item.getTitle());
+                            }
+                        } catch (CrawlAbortedException e) {
+                            abortedError.compareAndSet(null, e);
+                        } catch (Throwable t) {
+                            LogUtils.error(context, t, "❌ 章节下载异常: 【{}】({})", item.getTitle(), item.getUrl());
+                            context.recordFailedChapter(item.getTitle());
+                        } finally {
+                            if (!context.isCancelled()) {
+                                long currentIndex = completed.incrementAndGet();
+                                if (finalProgressBar != null) {
+                                    finalProgressBar.stepTo(currentIndex);
+                                }
+                                if (currentIndex % notifyStep == 0 || currentIndex == toc.size()) {
+                                    context.notifyProgress(currentIndex, toc.size());
+                                }
+                            }
                         }
                     });
                 }
@@ -180,6 +193,9 @@ public class Crawler {
             FileUtil.del(dir);
             throw new CrawlAbortedException("下载任务已取消");
         }
+        if (abortedError.get() != null) {
+            throw abortedError.get();
+        }
 
         LogUtils.info(context, "-".repeat(100));
         Console.log("<== 章节下载日志已保存至 {}，请检查是否有 [ERROR] 级别的日志。",
@@ -187,6 +203,15 @@ public class Crawler {
 
         new CrawlerPostHandler(config).handle(book, dir);
         stopWatch.stop();
+
+        List<String> failedChapters = context.getFailedChapters();
+        if (!failedChapters.isEmpty()) {
+            String preview = String.join("、", failedChapters.subList(0, Math.min(5, failedChapters.size())));
+            String suffix = failedChapters.size() > 5 ? " 等" : "";
+            Console.log(render("<== ⚠️ 共 {} 章抓取失败（已跳过）：{}{}\n", "yellow"),
+                    failedChapters.size(), preview, suffix);
+            LogUtils.warn(context, "共 {} 章抓取失败（已跳过）：{}{}", failedChapters.size(), preview, suffix);
+        }
 
         double totalTimeSeconds = stopWatch.getTotalTimeSeconds();
         Console.log(render("<== 完成！总耗时 {} s\n", "green"), NumberUtil.round(totalTimeSeconds, 2));
@@ -196,13 +221,17 @@ public class Crawler {
     /**
      * 保存章节
      */
-    private void createChapterFile(Chapter chapter) {
-        if (chapter == null) return;
+    private boolean createChapterFile(Chapter chapter) {
+        if (chapter == null) {
+            return false;
+        }
 
         try (OutputStream fos = new BufferedOutputStream(new FileOutputStream(generateChapterPath(chapter)))) {
             fos.write(chapter.getContent().getBytes(StandardCharsets.UTF_8));
+            return true;
         } catch (Exception e) {
-            Console.error(e);
+            LogUtils.error(context, e, "❌ 写入章节文件失败: 【{}】", chapter.getTitle());
+            return false;
         }
     }
 

@@ -38,9 +38,25 @@ public class WebAuthFilter implements Filter {
             return;
         }
 
-        if (isAuthenticated(req, expectedToken)) {
+        String clientIp = AuthRateLimiter.clientIp(req);
+        if (AuthRateLimiter.isBlocked(clientIp)) {
+            RespUtils.writeError(resp, 429, "访问口令错误次数过多，请 5 分钟后再试");
+            return;
+        }
+
+        String candidate = extractToken(req);
+        if (matchesToken(candidate, expectedToken)) {
+            AuthRateLimiter.recordSuccess(clientIp);
             chain.doFilter(request, response);
             return;
+        }
+
+        if (StrUtil.isNotBlank(candidate)) {
+            long lockSec = AuthRateLimiter.recordFailure(clientIp);
+            if (lockSec > 0) {
+                RespUtils.writeError(resp, 429, "访问口令错误次数过多，请 5 分钟后再试");
+                return;
+            }
         }
 
         RespUtils.writeError(resp, 401, "未授权：请输入 WebUI 访问口令");
@@ -50,10 +66,11 @@ public class WebAuthFilter implements Filter {
         if (StrUtil.isBlank(expectedToken)) {
             return true;
         }
+        return matchesToken(extractToken(req), expectedToken);
+    }
+
+    private static String extractToken(HttpServletRequest req) {
         String candidate = req.getHeader(HEADER_NAME);
-        if (StrUtil.isBlank(candidate)) {
-            candidate = req.getParameter("token");
-        }
         if (StrUtil.isBlank(candidate) && req.getCookies() != null) {
             for (Cookie c : req.getCookies()) {
                 if (COOKIE_NAME.equals(c.getName())) {
@@ -62,7 +79,11 @@ public class WebAuthFilter implements Filter {
                 }
             }
         }
-        if (candidate == null) {
+        return candidate;
+    }
+
+    private static boolean matchesToken(String candidate, String expectedToken) {
+        if (StrUtil.isBlank(candidate) || StrUtil.isBlank(expectedToken)) {
             return false;
         }
         return MessageDigest.isEqual(
@@ -75,6 +96,7 @@ public class WebAuthFilter implements Filter {
         return "/".equals(path)
                 || "/index.html".equals(path)
                 || "/favicon.ico".equals(path)
+                || "/logo.png".equals(path)
                 || path.startsWith("/css/")
                 || path.startsWith("/js/")
                 || path.startsWith("/auth/");

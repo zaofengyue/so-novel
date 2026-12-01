@@ -429,6 +429,7 @@ async function enqueueBookDownload({ url, bookName, author, format, startChapter
 function upsertTask(task) {
   if (!task || !task.taskId) return;
   const idx = state.tasks.findIndex((t) => t.taskId === task.taskId);
+  const prev = idx >= 0 ? state.tasks[idx] : null;
   if (idx >= 0) {
     state.tasks[idx] = task;
   } else {
@@ -436,6 +437,9 @@ function upsertTask(task) {
   }
   renderTasks();
   if (task.status === 'COMPLETED') {
+    if (prev && prev.status !== 'COMPLETED' && task.failedCount > 0) {
+      showToast(`《${task.bookName || '书籍'}》下载完成，但有 ${task.failedCount} 章抓取失败`, 'error');
+    }
     refreshLocalBooks();
   }
 }

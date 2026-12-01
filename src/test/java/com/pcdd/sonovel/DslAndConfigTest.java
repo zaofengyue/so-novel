@@ -1,5 +1,6 @@
 package com.pcdd.sonovel;
 
+import com.pcdd.sonovel.context.CrawlContext;
 import com.pcdd.sonovel.context.HttpClientRouter;
 import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.dsl.core.DSLParser;
@@ -8,6 +9,9 @@ import com.pcdd.sonovel.dsl.executor.ExecutorRegistry;
 import com.pcdd.sonovel.dsl.executor.impl.JavaExecutor;
 import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.model.Rule;
+import com.pcdd.sonovel.utils.LogUtils;
+import com.pcdd.sonovel.web.filter.AuthRateLimiter;
+import com.pcdd.sonovel.web.servlet.ConfigServlet;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -60,6 +64,52 @@ class DslAndConfigTest {
 
         assertNull(router.select(directRule).proxy());
         assertNotNull(router.select(proxyRule).proxy());
+    }
+
+    @Test
+    void configValidationShouldCheckBounds() {
+        AppConfig cfg = AppConfigLoader.snapshot();
+        cfg.setConcurrency(0);
+        assertNotNull(ConfigServlet.validateConfig(cfg));
+
+        cfg.setConcurrency(101);
+        assertNotNull(ConfigServlet.validateConfig(cfg));
+
+        cfg.setConcurrency(-1);
+        cfg.setMaxRetries(-1);
+        assertNotNull(ConfigServlet.validateConfig(cfg));
+
+        cfg.setMaxRetries(3);
+        cfg.setProxyEnabled(1);
+        cfg.setProxyHost("");
+        assertNotNull(ConfigServlet.validateConfig(cfg));
+
+        cfg.setProxyEnabled(0);
+        cfg.setProxyPort(0);
+        assertNull(ConfigServlet.validateConfig(cfg));
+    }
+
+    @Test
+    void authRateLimiterAndLogSanitizerShouldWork() {
+        String ip = "198.51.100.42";
+        AuthRateLimiter.recordSuccess(ip);
+        for (int i = 0; i < 9; i++) {
+            assertEquals(0L, AuthRateLimiter.recordFailure(ip));
+            assertFalse(AuthRateLimiter.isBlocked(ip));
+        }
+        assertTrue(AuthRateLimiter.recordFailure(ip) > 0);
+        assertTrue(AuthRateLimiter.isBlocked(ip));
+        AuthRateLimiter.recordSuccess(ip);
+        assertFalse(AuthRateLimiter.isBlocked(ip));
+
+        String redacted = LogUtils.sanitize("Cookie: w_tsfp=secret123; sonovel_token=abc456; X-Auth-Token: mypass");
+        assertFalse(redacted.contains("secret123"));
+        assertFalse(redacted.contains("abc456"));
+        assertFalse(redacted.contains("mypass"));
+
+        CrawlContext ctx = CrawlContext.create(AppConfigLoader.snapshot());
+        ctx.recordFailedChapter("第1章 测试");
+        assertEquals(1, ctx.getFailedChapters().size());
     }
 
 }

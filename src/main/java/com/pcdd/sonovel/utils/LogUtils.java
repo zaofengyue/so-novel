@@ -43,7 +43,7 @@ public class LogUtils {
     }
 
     private void write(File logFile, LogLevel level, String template, Object... args) {
-        String msg = StrUtil.format(template, args);
+        String msg = sanitize(StrUtil.format(template, args));
         String logLine = StrUtil.format("[{}] [{}] {}\n", DateUtil.now(), level, msg);
         FileUtil.appendUtf8String(logLine, logFile);
     }
@@ -142,11 +142,20 @@ public class LogUtils {
     }
 
     public void error(CrawlContext context, Throwable t, String template, Object... values) {
-        String msg = StrUtil.format(template, values);
+        String msg = sanitize(StrUtil.format(template, values));
+        String trace = t == null ? "" : sanitize(getStackTrace(t));
         String logLine = StrUtil.format("[{}] [ERROR] {}\n{}\n",
-                DateUtil.now(), msg,
-                t == null ? "" : getStackTrace(t));
+                DateUtil.now(), msg, trace);
         FileUtil.appendUtf8String(logLine, getLogFile(context));
+    }
+
+    public String sanitize(String text) {
+        if (StrUtil.isBlank(text)) {
+            return text;
+        }
+        return text
+                .replaceAll("(?i)(w_tsfp|sonovel_token)=[^;\\s&]+", "$1=***")
+                .replaceAll("(?i)(X-Auth-Token\\s*[:=]\\s*)[^\\s,;]+", "$1***");
     }
 
     private String getStackTrace(Throwable t) {
