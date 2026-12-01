@@ -24,6 +24,7 @@ jobs:
     runs-on: windows-latest
     outputs:
       release_tag: ${{ steps.meta.outputs.release_tag }}
+      app_version: ${{ steps.meta.outputs.app_version }}
       docker_tag: ${{ steps.meta.outputs.docker_tag }}
       run_docker: ${{ steps.meta.outputs.run_docker }}
 
@@ -155,5 +156,5 @@ jobs:
     uses: ./.github/workflows/docker-release.yml
     with:
       tag_type: ${{ needs.release.outputs.docker_tag }}
-      version_tag: ${{ needs.release.outputs.release_tag }}
+      app_version: ${{ needs.release.outputs.app_version }}
     secrets: inherit
