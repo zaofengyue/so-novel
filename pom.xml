@@ -304,6 +304,48 @@
                             </versionInfo>
                         </configuration>
                     </execution>
+                    <execution>
+                        <id>launch4j-webui-exe</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>launch4j</goal>
+                        </goals>
+                        <configuration>
+                            <headerType>gui</headerType>
+                            <dontWrapJar>true</dontWrapJar>
+                            <jar>app.jar</jar>
+                            <outfile>target/SoNovel/sonovel-webui.exe</outfile>
+                            <icon>assets/logo.ico</icon>
+                            <errTitle>SoNovel WebUI</errTitle>
+                            <restartOnCrash>false</restartOnCrash>
+                            <cmdLine>-Dmode=web</cmdLine>
+                            <classPath>
+                                <mainClass>com.pcdd.sonovel.Main</mainClass>
+                                <addDependencies>true</addDependencies>
+                                <preCp>anything</preCp>
+                            </classPath>
+                            <jre>
+                                <path>${jrePath}</path>
+                                <minVersion>21</minVersion>
+                                <opts>
+                                    <opt>-XX:+UseZGC</opt>
+                                    <opt>-XX:+ZGenerational</opt>
+                                    <opt>-Dfile.encoding=UTF-8</opt>
+                                    <opt>-Dmode=web</opt>
+                                </opts>
+                            </jre>
+                            <versionInfo>
+                                <fileDescription>SoNovel WebUI</fileDescription>
+                                <copyright>Copyright (C) 2021-2026 SoNovel. All rights reserved.</copyright>
+                                <productName>SoNovel WebUI</productName>
+                                <companyName>github.com/zaofengyue</companyName>
+                                <internalName>SoNovel WebUI</internalName>
+                                <originalFilename>sonovel-webui.exe</originalFilename>
+                                <trademarks>SoNovel</trademarks>
+                                <language>SIMPLIFIED_CHINESE</language>
+                            </versionInfo>
+                        </configuration>
+                    </execution>
                 </executions>
             </plugin>
             <!-- 在终端运行项目 -->
