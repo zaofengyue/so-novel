@@ -2,57 +2,71 @@
 set -e
 
 # ==========================================================
-# SoNovel 通用 Linux / VPS / AlwaysData 一键安装脚本
+# SoNovel Go Beta 一键安装脚本 (Linux VPS / AlwaysData / FreeBSD CT8)
 # 用法:
-#   默认 TUI:       bash <(curl -sSL https://raw.githubusercontent.com/zaofengyue/so-novel/main/bin/linux-install.sh)
-#   VPS 后台 WebUI: bash <(curl -sSL https://raw.githubusercontent.com/zaofengyue/so-novel/main/bin/linux-install.sh) --web
-#   AlwaysData:     bash <(curl -sSL https://raw.githubusercontent.com/zaofengyue/so-novel/main/bin/linux-install.sh) --alwaysdata
+#   默认 TUI:       bash <(curl -sSL https://raw.githubusercontent.com/zaofengyue/so-novel/beta/bin/linux-install.sh)
+#   VPS 后台 WebUI: bash <(curl -sSL https://raw.githubusercontent.com/zaofengyue/so-novel/beta/bin/linux-install.sh) --web
+#   AlwaysData/CT8: bash <(curl -sSL https://raw.githubusercontent.com/zaofengyue/so-novel/beta/bin/linux-install.sh) --alwaysdata
 # ==========================================================
 
 REPO="zaofengyue/so-novel"
+TAG="${SONOVEL_RELEASE_TAG:-beta-latest}"
 MODE="tui"
-INSTALL_DIR="${INSTALL_DIR:-$HOME/sonovel}"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/sonovel-go}"
 
 for arg in "$@"; do
   case "$arg" in
     --web) MODE="web" ;;
-    --alwaysdata) MODE="alwaysdata" ;;
+    --alwaysdata|--ct8) MODE="alwaysdata" ;;
     --dir=*) INSTALL_DIR="${arg#*=}" ;;
   esac
 done
 
-LATEST=$(curl -fsSL "https://api.github.com/repos/${REPO}/releases/latest" | grep '"tag_name":' | head -n1 | cut -d '"' -f4)
-if [ -z "$LATEST" ]; then
-  echo "❌ 获取最新 Release 版本失败，请确认仓库已有发布的 Release。"
-  exit 1
-fi
-echo "🔖 最新版本：$LATEST"
-
+OS=$(uname -s)
 ARCH=$(uname -m)
-case "$ARCH" in
-  x86_64) ARCH_TAG="x64" ;;
-  aarch64|arm64) ARCH_TAG="arm64" ;;
+PLATFORM=""
+
+case "$OS" in
+  Linux)
+    case "$ARCH" in
+      x86_64) PLATFORM="linux-x64" ;;
+      aarch64|arm64) PLATFORM="linux-arm64" ;;
+      *) echo "❌ 不支持的 Linux 架构: $ARCH"; exit 1 ;;
+    esac
+    ;;
+  FreeBSD)
+    case "$ARCH" in
+      amd64|x86_64) PLATFORM="freebsd-x64" ;;
+      *) echo "❌ 不支持的 FreeBSD 架构: $ARCH"; exit 1 ;;
+    esac
+    ;;
+  Darwin)
+    case "$ARCH" in
+      arm64) PLATFORM="macos-arm64" ;;
+      x86_64) PLATFORM="macos-x64" ;;
+      *) echo "❌ 不支持的 macOS 架构: $ARCH"; exit 1 ;;
+    esac
+    ;;
   *)
-    echo "❌ 不支持的架构: $ARCH"
+    echo "❌ 不支持的系统: $OS"
     exit 1
     ;;
 esac
 
-URL="https://github.com/${REPO}/releases/download/${LATEST}/sonovel-linux_${ARCH_TAG}.tar.gz"
-TMP_FILE="/tmp/sonovel-${ARCH_TAG}.tar.gz"
+URL="https://github.com/${REPO}/releases/download/${TAG}/sonovel-beta-${PLATFORM}.tar.gz"
+TMP_FILE="/tmp/sonovel-beta-${PLATFORM}.tar.gz"
 
-echo "📥 正在下载 SoNovel (${ARCH_TAG}) ..."
+echo "📥 正在下载 SoNovel Go Beta (${PLATFORM}) ..."
 curl -fL "$URL" -o "$TMP_FILE"
 
 BACKUP_CFG=""
 if [ -f "$INSTALL_DIR/config.ini" ]; then
-  BACKUP_CFG="/tmp/sonovel_config_backup.ini"
+  BACKUP_CFG="/tmp/sonovel_go_config_backup.ini"
   cp "$INSTALL_DIR/config.ini" "$BACKUP_CFG"
 fi
 
-rm -rf "$INSTALL_DIR"
 mkdir -p "$INSTALL_DIR"
-tar -xzf "$TMP_FILE" -C "$INSTALL_DIR" --strip-components=1
+tar -xzf "$TMP_FILE" -C "$INSTALL_DIR"
 rm -f "$TMP_FILE"
 
 if [ -n "$BACKUP_CFG" ] && [ -f "$BACKUP_CFG" ]; then
@@ -60,17 +74,17 @@ if [ -n "$BACKUP_CFG" ] && [ -f "$BACKUP_CFG" ]; then
   rm -f "$BACKUP_CFG"
 fi
 
-chmod +x "$INSTALL_DIR"/*.sh "$INSTALL_DIR/runtime/bin/java" 2>/dev/null || true
+chmod +x "$INSTALL_DIR/sonovel" "$INSTALL_DIR/"*.sh 2>/dev/null || true
 
 echo "✅ 安装完成！目录: $INSTALL_DIR"
 
 if [ "$MODE" = "web" ]; then
   cd "$INSTALL_DIR" && bash run-webui.sh --daemon
 elif [ "$MODE" = "alwaysdata" ]; then
-  echo "📌 AlwaysData 部署提示："
-  echo "1) 登录 AlwaysData 后台 -> Web -> Sites -> Add a site -> Type: Custom command"
-  echo "2) Command 填写: bash $INSTALL_DIR/run-alwaysdata.sh"
-  echo "3) 建议在 AlwaysData 环境变量或 $INSTALL_DIR/config.ini 设置 SONOVEL_WEB_TOKEN 保护面板"
+  echo "📌 AlwaysData / CT8 启动方式："
+  echo "  AlwaysData (Custom command): bash $INSTALL_DIR/run-alwaysdata.sh"
+  echo "  CT8 / 手动后台运行:          cd $INSTALL_DIR && bash run-webui.sh --daemon"
+  echo "  建议通过 SONOVEL_WEB_TOKEN 或 config.ini 设置访问口令！"
 else
   cd "$INSTALL_DIR" && bash run-linux.sh
 fi
