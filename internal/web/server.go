@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -90,12 +93,36 @@ func (s *Server) Start() error {
 	if displayHost == "0.0.0.0" {
 		displayHost = "localhost"
 	}
+	accessUrl := fmt.Sprintf("http://%s:%d/", displayHost, cfg.WebPort)
+	isDesktopWebUI := strings.Contains(strings.ToLower(filepath.Base(os.Args[0])), "webui")
+
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		if isDesktopWebUI {
+			openBrowser(accessUrl)
+			return nil
+		}
+		return err
+	}
+
 	fmt.Printf("SoNovel v%s (Go)\n", cfg.Version)
-	fmt.Printf("✔ Web server started -> http://%s:%d/\n", displayHost, cfg.WebPort)
+	fmt.Printf("✔ Web server started -> %s\n", accessUrl)
 	if strings.TrimSpace(cfg.WebToken) != "" {
 		fmt.Println("🔒 WebUI 访问口令鉴权已开启")
 	}
-	return http.ListenAndServe(addr, mux)
+	if isDesktopWebUI || os.Getenv("SONOVEL_OPEN_BROWSER") == "1" {
+		go openBrowser(accessUrl)
+	}
+	return http.Serve(ln, mux)
+}
+
+func openBrowser(targetURL string) {
+	switch runtime.GOOS {
+	case "windows":
+		_ = exec.Command("rundll32", "url.dll,FileProtocolHandler", targetURL).Start()
+	case "darwin":
+		_ = exec.Command("open", targetURL).Start()
+	}
 }
 
 func (s *Server) withAuth(next http.HandlerFunc) http.HandlerFunc {

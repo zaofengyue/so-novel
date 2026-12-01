@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -32,6 +33,10 @@ func main() {
 	if *verFlag || *verLongFlag {
 		fmt.Printf("SoNovel v%s (Go)\n", config.Version)
 		return
+	}
+
+	if *modeFlag == "" && strings.Contains(strings.ToLower(filepath.Base(os.Args[0])), "webui") {
+		*modeFlag = "web"
 	}
 
 	cfgMgr, err := config.NewManager(*configFlag, *modeFlag)
