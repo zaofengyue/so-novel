@@ -32,10 +32,10 @@ Source: "..\target\SoNovel\config.ini"; DestDir: "{app}"; Flags: onlyifdoesntexi
 
 [Icons]
 Name: "{group}\SoNovel WebUI"; Filename: "{app}\start-webui.bat"; IconFilename: "{app}\sonovel.exe"; WorkingDir: "{app}"
-Name: "{group}\SoNovel 终端模式 (TUI)"; Filename: "{app}\sonovel.exe"; WorkingDir: "{app}"
-Name: "{group}\配置文件 (config.ini)"; Filename: "{app}\config.ini"
-Name: "{group}\卸载 SoNovel"; Filename: "{uninstallexe}"
+Name: "{group}\SoNovel TUI"; Filename: "{app}\sonovel.exe"; WorkingDir: "{app}"
+Name: "{group}\SoNovel Config (config.ini)"; Filename: "{app}\config.ini"
+Name: "{group}\Uninstall SoNovel"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\SoNovel WebUI"; Filename: "{app}\start-webui.bat"; IconFilename: "{app}\sonovel.exe"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\start-webui.bat"; Description: "立即启动 SoNovel WebUI"; Flags: nowait postinstall skipifsilent shellexec
+Filename: "{app}\start-webui.bat"; Description: "Launch SoNovel WebUI"; Flags: nowait postinstall skipifsilent shellexec
