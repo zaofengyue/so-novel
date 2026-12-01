@@ -132,6 +132,11 @@ public class LogUtils {
         error(context, template, args);
     }
 
+    public void errorConsole(CrawlContext context, Throwable t, String template, Object... args) {
+        Console.error(t, "[ERROR] " + template, args);
+        error(context, t, template, args);
+    }
+
     public void error(Throwable t, String template, Object... values) {
         error(null, t, template, values);
     }
