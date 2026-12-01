@@ -107,6 +107,14 @@ const Api = {
 
   reloadSources() {
     return this.requestJson('/sources/reload', { method: 'POST' });
+  },
+
+  getLogs(source = 'runtime', limit = 300) {
+    return this.requestJson(`/logs?source=${encodeURIComponent(source)}&limit=${encodeURIComponent(limit)}`);
+  },
+
+  clearRuntimeLogs() {
+    return this.requestJson('/logs/clear', { method: 'POST' });
   }
 };
 

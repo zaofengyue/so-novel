@@ -11,6 +11,7 @@ import com.pcdd.sonovel.model.AppConfig;
 import com.pcdd.sonovel.model.Rule;
 import com.pcdd.sonovel.utils.LogUtils;
 import com.pcdd.sonovel.web.filter.AuthRateLimiter;
+import com.pcdd.sonovel.web.service.WebLogBuffer;
 import com.pcdd.sonovel.web.servlet.ConfigServlet;
 import org.junit.jupiter.api.Test;
 
@@ -110,6 +111,18 @@ class DslAndConfigTest {
         CrawlContext ctx = CrawlContext.create(AppConfigLoader.snapshot());
         ctx.recordFailedChapter("第1章 测试");
         assertEquals(1, ctx.getFailedChapters().size());
+
+        assertThrows(IllegalArgumentException.class, () -> WebLogBuffer.readLogFile("../config.ini", 10));
+        WebLogBuffer.clearRuntime();
+        WebLogBuffer.install();
+        System.out.println("\u001B[31m搜索出错 w_tsfp=secret_val\u001B[0m");
+        var lines = WebLogBuffer.getRuntimeLines(10);
+        assertFalse(lines.isEmpty());
+        String lastLine = lines.get(lines.size() - 1);
+        assertTrue(lastLine.contains("搜索出错"));
+        assertFalse(lastLine.contains("secret_val"));
+        assertFalse(lastLine.contains("\u001B"));
+        WebLogBuffer.clearRuntime();
     }
 
 }

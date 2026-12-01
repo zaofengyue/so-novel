@@ -70,6 +70,7 @@
     </button>
     <button class="nav-tab" data-tab="books" type="button">已下书架</button>
     <button class="nav-tab" data-tab="settings" type="button">书源与配置</button>
+    <button class="nav-tab" data-tab="logs" type="button">运行日志</button>
   </nav>
 
   <!-- Tab 1: 搜索 -->
@@ -299,6 +300,30 @@
         </div>
       </div>
       <div id="sourcesBox"></div>
+    </div>
+  </section>
+
+  <!-- Tab 6: 运行日志 -->
+  <section class="tab-panel hidden" id="panel-logs">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">运行与下载日志</h2>
+        <div class="action-group">
+          <select class="select" id="logSourceSelect" style="width:auto;min-width:180px">
+            <option value="runtime">实时控制台日志</option>
+          </select>
+          <select class="select" id="logFilterSelect" style="width:auto;min-width:110px">
+            <option value="ALL">全部日志</option>
+            <option value="ERROR">仅看错误</option>
+          </select>
+          <label class="log-auto-toggle">
+            <input checked id="logAutoRefresh" type="checkbox"> 自动刷新
+          </label>
+          <button class="btn btn-sm" id="refreshLogsBtn" type="button">刷新</button>
+          <button class="btn btn-danger btn-sm" id="clearLogsBtn" type="button">清空实时日志</button>
+        </div>
+      </div>
+      <div class="log-viewer" id="logViewerBox"></div>
     </div>
   </section>
 

@@ -44,6 +44,13 @@ const state = {
   localBooks: [],
   sseConnected: false,
 
+  // 运行日志
+  logSource: 'runtime',
+  logFilter: 'ALL',
+  logFiles: [],
+  logLines: [],
+  logTimer: null,
+
   // 弹窗：选章节范围下载
   rangeModal: null
 };
@@ -120,6 +127,12 @@ function switchTab(tab) {
   if (tab === 'settings') {
     refreshSources(false);
     renderConfigForm();
+  }
+  if (tab === 'logs') {
+    refreshLogs();
+    syncLogPolling();
+  } else {
+    stopLogPolling();
   }
 }
 
@@ -770,6 +783,29 @@ function bindEvents() {
     }
   });
 
+  // Logs
+  $('logSourceSelect').addEventListener('change', (e) => {
+    state.logSource = e.target.value || 'runtime';
+    $('clearLogsBtn').classList.toggle('hidden', state.logSource !== 'runtime');
+    refreshLogs();
+  });
+  $('logFilterSelect').addEventListener('change', (e) => {
+    state.logFilter = e.target.value || 'ALL';
+    renderLogs();
+  });
+  $('logAutoRefresh').addEventListener('change', () => syncLogPolling());
+  $('refreshLogsBtn').addEventListener('click', () => refreshLogs());
+  $('clearLogsBtn').addEventListener('click', async () => {
+    try {
+      await Api.clearRuntimeLogs();
+      state.logLines = [];
+      renderLogs();
+      showToast('已清空实时日志缓冲区', 'success');
+    } catch (e) {
+      showToast(e.message, 'error');
+    }
+  });
+
   $('saveConfigBtn').addEventListener('click', async () => {
     const payload = {
       ...state.serverConfig,
@@ -802,6 +838,79 @@ function bindEvents() {
       showToast(e.message, 'error');
     }
   });
+}
+
+async function refreshLogs() {
+  try {
+    const data = await Api.getLogs(state.logSource, 300);
+    state.logFiles = (data && Array.isArray(data.files)) ? data.files : [];
+    state.logLines = (data && Array.isArray(data.lines)) ? data.lines : [];
+    if (data && data.source) {
+      state.logSource = data.source;
+    }
+    renderLogSources();
+    renderLogs();
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function renderLogSources() {
+  const sel = $('logSourceSelect');
+  const prev = state.logSource;
+  const opts = ['<option value="runtime">实时控制台日志</option>'];
+  state.logFiles.forEach((name) => {
+    opts.push(`<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`);
+  });
+  sel.innerHTML = opts.join('');
+  sel.value = (prev === 'runtime' || state.logFiles.includes(prev)) ? prev : 'runtime';
+  state.logSource = sel.value;
+  $('clearLogsBtn').classList.toggle('hidden', state.logSource !== 'runtime');
+}
+
+function isErrorLogLine(line) {
+  return /\[ERROR\]|出错|失败|异常|Exception|Error:|timeout|PROTOCOL_ERROR/i.test(line);
+}
+
+function isWarnLogLine(line) {
+  return /\[WARN\]|⚠️|跳过|重试/.test(line);
+}
+
+function renderLogs() {
+  const box = $('logViewerBox');
+  const lines = state.logFilter === 'ERROR'
+    ? state.logLines.filter((line) => isErrorLogLine(line))
+    : state.logLines;
+  if (!lines.length) {
+    box.innerHTML = '<span class="muted">暂无日志记录</span>';
+    return;
+  }
+  const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+  box.innerHTML = lines.map((line) => {
+    const cls = isErrorLogLine(line) ? 'log-line error' : (isWarnLogLine(line) ? 'log-line warn' : 'log-line');
+    return `<span class="${cls}">${escapeHtml(line)}</span>`;
+  }).join('');
+  if (atBottom || state.logSource === 'runtime') {
+    box.scrollTop = box.scrollHeight;
+  }
+}
+
+function syncLogPolling() {
+  stopLogPolling();
+  if (state.activeTab === 'logs' && $('logAutoRefresh').checked) {
+    state.logTimer = setInterval(() => {
+      if (state.activeTab === 'logs' && !document.hidden) {
+        refreshLogs();
+      }
+    }, 2500);
+  }
+}
+
+function stopLogPolling() {
+  if (state.logTimer) {
+    clearInterval(state.logTimer);
+    state.logTimer = null;
+  }
 }
 
 function openRangeModal(item) {

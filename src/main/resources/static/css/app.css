@@ -565,6 +565,43 @@ tbody tr:hover {
   border: 1px solid #c7d2fe;
 }
 
+.log-auto-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.log-viewer {
+  background: #0f172a;
+  color: #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-height: 360px;
+  max-height: 62vh;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.log-line {
+  display: block;
+}
+
+.log-line.error {
+  color: #fca5a5;
+}
+
+.log-line.warn {
+  color: #fde68a;
+}
+
 .app-footer {
   margin-top: auto;
   padding-top: 18px;

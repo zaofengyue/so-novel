@@ -4,6 +4,7 @@ import cn.hutool.core.lang.Console;
 import cn.hutool.core.util.StrUtil;
 import com.pcdd.sonovel.core.AppConfigLoader;
 import com.pcdd.sonovel.web.filter.WebAuthFilter;
+import com.pcdd.sonovel.web.service.WebLogBuffer;
 import com.pcdd.sonovel.web.servlet.*;
 import jakarta.servlet.DispatcherType;
 import org.eclipse.jetty.ee11.servlet.DefaultServlet;
@@ -38,6 +39,7 @@ import static org.fusesource.jansi.AnsiRenderer.render;
 public class WebServer {
 
     public void start() {
+        WebLogBuffer.install();
         String host = AppConfigLoader.APP_CONFIG.getWebHost();
         int port = AppConfigLoader.APP_CONFIG.getWebPort();
         Server server = new Server();
@@ -325,6 +327,8 @@ public class WebServer {
         context.addServlet(SourceListServlet.class, "/sources/files");
         context.addServlet(SourceListServlet.class, "/sources/reload");
         context.addServlet(SuggestionServlet.class, "/suggestion");
+        context.addServlet(LogServlet.class, "/logs");
+        context.addServlet(LogServlet.class, "/logs/clear");
 
         ServletHolder staticHolder = new ServletHolder("default", DefaultServlet.class);
         // 不显示目录列表，但子文件依然可访问
