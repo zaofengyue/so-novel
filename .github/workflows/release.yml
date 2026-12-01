@@ -26,7 +26,6 @@ jobs:
       release_tag: ${{ steps.meta.outputs.release_tag }}
       app_version: ${{ steps.meta.outputs.app_version }}
       docker_tag: ${{ steps.meta.outputs.docker_tag }}
-      run_docker: ${{ steps.meta.outputs.run_docker }}
 
     steps:
       - name: Checkout code
@@ -46,14 +45,12 @@ jobs:
             $dockerTag = "latest"
             $appVer = $releaseTag.TrimStart('v')
             $shouldCreateTag = "false"
-            $runDocker = "false"
           } elseif ($inputTag -eq "dev") {
             $releaseTag = "main-dev"
             $isPrerelease = "true"
             $dockerTag = "dev"
             $appVer = $pomVer
             $shouldCreateTag = "false"
-            $runDocker = if ("${{ inputs.build_docker }}" -eq "true") { "true" } else { "false" }
           } else {
             if ([string]::IsNullOrWhiteSpace($inputTag)) {
               $releaseTag = "v$pomVer"
@@ -65,15 +62,15 @@ jobs:
             $isPrerelease = "false"
             $dockerTag = "latest"
             $shouldCreateTag = "true"
-            $runDocker = if ("${{ inputs.build_docker }}" -eq "true") { "true" } else { "false" }
           }
 
-          "release_tag=$releaseTag" >> $env:GITHUB_OUTPUT
-          "is_prerelease=$isPrerelease" >> $env:GITHUB_OUTPUT
-          "docker_tag=$dockerTag" >> $env:GITHUB_OUTPUT
-          "app_version=$appVer" >> $env:GITHUB_OUTPUT
-          "should_create_tag=$shouldCreateTag" >> $env:GITHUB_OUTPUT
-          "run_docker=$runDocker" >> $env:GITHUB_OUTPUT
+          [System.IO.File]::AppendAllLines($env:GITHUB_OUTPUT, [string[]]@(
+            "release_tag=$releaseTag"
+            "is_prerelease=$isPrerelease"
+            "docker_tag=$dockerTag"
+            "app_version=$appVer"
+            "should_create_tag=$shouldCreateTag"
+          ), [System.Text.UTF8Encoding]::new($false))
 
       - name: Set up JDK and Maven
         uses: actions/setup-java@v5
@@ -152,7 +149,7 @@ jobs:
 
   docker:
     needs: release
-    if: needs.release.outputs.run_docker == 'true'
+    if: github.event_name == 'workflow_dispatch' && (inputs.build_docker == true || inputs.build_docker == 'true')
     uses: ./.github/workflows/docker-release.yml
     with:
       tag_type: ${{ needs.release.outputs.docker_tag }}
